@@ -40,7 +40,7 @@
 
 ## インストール
 
-**アプリをダウンロードします。** [最新リリース](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest) にインストーラーがあります。macOS 用は `.dmg`、Windows 用はセットアップ用の `.exe` または `.msi`、Linux 用は `.deb`、`.rpm`、`.AppImage` です。初回起動時に、GPU に合った構成を自動で選択し、モデルをダウンロードします。
+**アプリをダウンロードします。** [最新リリース](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest) にインストーラーがあります。macOS 用は `.dmg`、Windows 用はセットアップ用の `.exe` または `.msi`、Linux 用は `.deb`、`.rpm`、`.AppImage` です。初回起動時に、GPU に合った構成を自動で選択し、モデルをダウンロードします。最新版を直接ダウンロード：[macOS（Apple シリコン）](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-macOS-arm64.dmg) · [Windows](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Windows-x64-setup.exe) · [Linux AppImage](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Linux-x86_64.AppImage)。以降はアプリが自動でアップデートします。
 
 **macOS で「ACE Music」は壊れているため開けません、と表示される場合：** アプリはまだ Apple の署名を受けていません。アプリケーションフォルダに移動し、ターミナルで次のコマンドを実行してから、もう一度開いてください。
 

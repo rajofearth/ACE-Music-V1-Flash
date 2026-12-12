@@ -20,7 +20,15 @@
     "save_failed": "Could not save the file: {error}",
     "save_local_path": "Choose a file on this computer",
     "save_no_folder": "The chosen location has no folder",
-    "save_incomplete": "The download ended before the whole file arrived"
+    "save_incomplete": "The download ended before the whole file arrived",
+    "check_updates": "Check for Updates…",
+    "update_available": "ACE Music {version} is available; this is {current}.\n\nInstalling stops the service, so a song being generated is interrupted. ACE Music opens again when it is done.",
+    "update_install": "Install and Restart",
+    "update_skip": "Skip This Version",
+    "update_later": "Later",
+    "update_latest": "ACE Music {current} is the latest version.",
+    "update_failed": "Could not update: {error}",
+    "update_downloading": "ACE Music — downloading the update {percent}%"
   },
   "zh": {
     "setup": "设置…",
@@ -43,7 +51,15 @@
     "save_failed": "无法保存文件：{error}",
     "save_local_path": "请选择这台电脑上的位置",
     "save_no_folder": "所选位置没有文件夹",
-    "save_incomplete": "下载在收到完整文件之前就结束了"
+    "save_incomplete": "下载在收到完整文件之前就结束了",
+    "check_updates": "检查更新…",
+    "update_available": "ACE Music {version} 已发布，当前是 {current}。\n\n安装时会停止服务，正在生成的歌曲会中断。装好后 ACE Music 会重新打开。",
+    "update_install": "安装并重启",
+    "update_skip": "跳过这个版本",
+    "update_later": "以后再说",
+    "update_latest": "ACE Music {current} 已是最新版本。",
+    "update_failed": "无法更新：{error}",
+    "update_downloading": "ACE Music — 正在下载更新 {percent}%"
   },
   "ja": {
     "setup": "設定…",
@@ -66,7 +82,15 @@
     "save_failed": "ファイルを保存できませんでした: {error}",
     "save_local_path": "このコンピューター上の保存先を選んでください",
     "save_no_folder": "選んだ保存先にフォルダーがありません",
-    "save_incomplete": "ファイル全体を受信する前にダウンロードが終了しました"
+    "save_incomplete": "ファイル全体を受信する前にダウンロードが終了しました",
+    "check_updates": "アップデートを確認…",
+    "update_available": "ACE Music {version} が公開されています（現在は {current}）。\n\nインストール中はサービスが停止するため、生成中の曲は中断されます。完了すると ACE Music が再び開きます。",
+    "update_install": "インストールして再起動",
+    "update_skip": "このバージョンをスキップ",
+    "update_later": "後で",
+    "update_latest": "ACE Music {current} は最新バージョンです。",
+    "update_failed": "アップデートできませんでした：{error}",
+    "update_downloading": "ACE Music — アップデートをダウンロード中 {percent}%"
   },
   "ko": {
     "setup": "설정…",
@@ -89,7 +113,15 @@
     "save_failed": "파일을 저장할 수 없습니다: {error}",
     "save_local_path": "이 컴퓨터의 저장 위치를 선택하세요",
     "save_no_folder": "선택한 위치에 폴더가 없습니다",
-    "save_incomplete": "파일을 모두 받기 전에 다운로드가 끝났습니다"
+    "save_incomplete": "파일을 모두 받기 전에 다운로드가 끝났습니다",
+    "check_updates": "업데이트 확인…",
+    "update_available": "ACE Music {version}이(가) 출시되었습니다. 현재 버전은 {current}입니다.\n\n설치하는 동안 서비스가 멈추므로 생성 중인 곡은 중단됩니다. 설치가 끝나면 ACE Music이 다시 열립니다.",
+    "update_install": "설치 후 다시 시작",
+    "update_skip": "이 버전 건너뛰기",
+    "update_later": "나중에",
+    "update_latest": "ACE Music {current}은(는) 최신 버전입니다.",
+    "update_failed": "업데이트하지 못했습니다: {error}",
+    "update_downloading": "ACE Music — 업데이트 다운로드 중 {percent}%"
   },
   "es": {
     "setup": "Configuración…",
@@ -112,7 +144,15 @@
     "save_failed": "No se pudo guardar el archivo: {error}",
     "save_local_path": "Elige una ubicación en este equipo",
     "save_no_folder": "La ubicación elegida no tiene carpeta",
-    "save_incomplete": "La descarga terminó antes de recibir el archivo completo"
+    "save_incomplete": "La descarga terminó antes de recibir el archivo completo",
+    "check_updates": "Buscar actualizaciones…",
+    "update_available": "ACE Music {version} está disponible; esta es la {current}.\n\nLa instalación detiene el servicio, así que se interrumpe la canción que se esté generando. ACE Music se vuelve a abrir al terminar.",
+    "update_install": "Instalar y reiniciar",
+    "update_skip": "Omitir esta versión",
+    "update_later": "Más tarde",
+    "update_latest": "ACE Music {current} es la última versión.",
+    "update_failed": "No se pudo actualizar: {error}",
+    "update_downloading": "ACE Music — descargando la actualización {percent}%"
   },
   "fr": {
     "setup": "Configuration…",
@@ -135,7 +175,15 @@
     "save_failed": "Impossible d'enregistrer le fichier : {error}",
     "save_local_path": "Choisissez un emplacement sur cet ordinateur",
     "save_no_folder": "L'emplacement choisi n'a pas de dossier",
-    "save_incomplete": "Le téléchargement s'est terminé avant la réception du fichier complet"
+    "save_incomplete": "Le téléchargement s'est terminé avant la réception du fichier complet",
+    "check_updates": "Rechercher des mises à jour…",
+    "update_available": "ACE Music {version} est disponible ; celle-ci est la {current}.\n\nL'installation arrête le service : une chanson en cours de génération est interrompue. ACE Music se rouvre une fois terminé.",
+    "update_install": "Installer et redémarrer",
+    "update_skip": "Ignorer cette version",
+    "update_later": "Plus tard",
+    "update_latest": "ACE Music {current} est la dernière version.",
+    "update_failed": "Mise à jour impossible : {error}",
+    "update_downloading": "ACE Music — téléchargement de la mise à jour {percent} %"
   },
   "pt-BR": {
     "setup": "Configuração…",
@@ -158,7 +206,15 @@
     "save_failed": "Não foi possível salvar o arquivo: {error}",
     "save_local_path": "Escolha um local neste computador",
     "save_no_folder": "O local escolhido não tem pasta",
-    "save_incomplete": "O download terminou antes de o arquivo completo chegar"
+    "save_incomplete": "O download terminou antes de o arquivo completo chegar",
+    "check_updates": "Procurar atualizações…",
+    "update_available": "O ACE Music {version} está disponível; esta é a {current}.\n\nA instalação para o serviço, então uma música sendo gerada é interrompida. O ACE Music abre de novo ao terminar.",
+    "update_install": "Instalar e reiniciar",
+    "update_skip": "Pular esta versão",
+    "update_later": "Mais tarde",
+    "update_latest": "O ACE Music {current} é a versão mais recente.",
+    "update_failed": "Não foi possível atualizar: {error}",
+    "update_downloading": "ACE Music — baixando a atualização {percent}%"
   },
   "ru": {
     "setup": "Настройка…",
@@ -181,7 +237,15 @@
     "save_failed": "Не удалось сохранить файл: {error}",
     "save_local_path": "Выберите место на этом компьютере",
     "save_no_folder": "У выбранного места нет папки",
-    "save_incomplete": "Загрузка завершилась до получения всего файла"
+    "save_incomplete": "Загрузка завершилась до получения всего файла",
+    "check_updates": "Проверить обновления…",
+    "update_available": "Вышла ACE Music {version}; сейчас установлена {current}.\n\nУстановка останавливает сервис, поэтому создание песни прервётся. После установки ACE Music откроется снова.",
+    "update_install": "Установить и перезапустить",
+    "update_skip": "Пропустить эту версию",
+    "update_later": "Позже",
+    "update_latest": "ACE Music {current} — последняя версия.",
+    "update_failed": "Не удалось обновить: {error}",
+    "update_downloading": "ACE Music — загрузка обновления {percent}%"
   },
   "ar": {
     "setup": "الإعداد…",
@@ -204,7 +268,15 @@
     "save_failed": "تعذّر حفظ الملف: {error}",
     "save_local_path": "اختر موضعًا على هذا الحاسوب",
     "save_no_folder": "الموضع المختار ليس له مجلد",
-    "save_incomplete": "انتهى التنزيل قبل وصول الملف كاملًا"
+    "save_incomplete": "انتهى التنزيل قبل وصول الملف كاملًا",
+    "check_updates": "التحقق من وجود تحديثات…",
+    "update_available": "ACE Music {version} متاح؛ الإصدار الحالي {current}.\n\nيوقف التثبيت الخدمة، فتتوقف الأغنية التي يجري توليدها. يُفتح ACE Music من جديد عند الانتهاء.",
+    "update_install": "التثبيت وإعادة التشغيل",
+    "update_skip": "تخطي هذا الإصدار",
+    "update_later": "لاحقًا",
+    "update_latest": "ACE Music {current} هو أحدث إصدار.",
+    "update_failed": "تعذّر التحديث: {error}",
+    "update_downloading": "ACE Music — جارٍ تنزيل التحديث {percent}%"
   },
   "hi": {
     "setup": "सेटअप…",
@@ -227,6 +299,14 @@
     "save_failed": "फ़ाइल सहेजी नहीं जा सकी: {error}",
     "save_local_path": "इस कंप्यूटर पर कोई जगह चुनें",
     "save_no_folder": "चुनी गई जगह का कोई फ़ोल्डर नहीं है",
-    "save_incomplete": "पूरी फ़ाइल मिलने से पहले ही डाउनलोड खत्म हो गया"
+    "save_incomplete": "पूरी फ़ाइल मिलने से पहले ही डाउनलोड खत्म हो गया",
+    "check_updates": "अपडेट जाँचें…",
+    "update_available": "ACE Music {version} उपलब्ध है; यह {current} है।\n\nइंस्टॉल करते समय सेवा रुक जाती है, इसलिए बन रहा गाना बीच में रुक जाएगा। पूरा होने पर ACE Music फिर से खुलेगा।",
+    "update_install": "इंस्टॉल करें और फिर से शुरू करें",
+    "update_skip": "यह संस्करण छोड़ें",
+    "update_later": "बाद में",
+    "update_latest": "ACE Music {current} नवीनतम संस्करण है।",
+    "update_failed": "अपडेट नहीं हो सका: {error}",
+    "update_downloading": "ACE Music — अपडेट डाउनलोड हो रहा है {percent}%"
   }
 }

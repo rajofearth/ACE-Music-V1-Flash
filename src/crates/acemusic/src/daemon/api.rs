@@ -421,6 +421,17 @@ fn dispatch(
             acemusic::settings::merge(&json!({ "close_to_tray": close_to_tray }))?;
             json!({ "close_to_tray": close_to_tray })
         }
+        // Whether a newer release is published (acemusic::update). GET does not ask the
+        // network; POST saves `auto` and `skip`, and with `check: true` asks now.
+        ("GET", "/api/update") => acemusic::update::status(),
+        ("POST", "/api/update") => {
+            acemusic::update::save_choices(&data)?;
+            if data["check"] == true {
+                acemusic::update::check()
+            } else {
+                acemusic::update::status()
+            }
+        }
         ("POST", "/api/settings") => {
             let _admission = app.admission.lock().unwrap();
             if app.profiles.lock().unwrap().active() {
@@ -447,10 +458,15 @@ fn dispatch(
             };
             let models = expand("models")?;
             let audio = expand("audio")?;
-            for child in ["lm", "dit", "decoder"] {
-                if !models.join(child).is_dir() {
-                    bail!("The models directory must contain the lm, dit and decoder folders");
-                }
+            // A language model is `lm` or one of its quantized folders (a Mac may hold only
+            // `lm-mlx-4bit`).
+            let language_model = acemusic::plan::Precision::ALL
+                .into_iter()
+                .map(|precision| precision.directory())
+                .chain(acemusic::fetch::MLX_FOLDERS)
+                .any(|name| models.join(name).is_dir());
+            if !language_model || !models.join("dit").is_dir() || !models.join("decoder").is_dir() {
+                bail!("The models directory must contain the lm, dit and decoder folders");
             }
             if !app.current_group()?.is_empty() {
                 bail!("A song is being generated; change the directories when it has finished");

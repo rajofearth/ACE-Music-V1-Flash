@@ -82,6 +82,37 @@ GUI と CLI は 1 つのサービスを共有し、デフォルトではポー�
 
 <a id="environment-locations-and-upgrades"></a>
 
+## アップデート
+
+クライアントは起動の数秒後に新しいバージョンを確認します。アプリケーションメニューとトレイメニューの **アップデートを確認…**、または音楽ページの「設定 → アップデート」にある **今すぐ確認** からも確認できます。最新の GitHub Release の `latest.json` を読み取ります。新しいバージョンがあると、**インストールして再起動**、**このバージョンをスキップ**、**後で** を選べるダイアログが表示されます。インストールでは、このプラットフォーム用のインストーラーをダウンロードし、`tauri.conf.json` の公開鍵で署名を検証し、このクライアントが起動したサービスを停止して（ほかで起動したサービスは動作を続けます）、新しいバージョンをインストールして開きます。新しいバージョンは、ほかのアップグレードと同じく自分の Python 環境を準備します。
+
+- **起動時に新しいバージョンを確認する**（設定 → アップデート、`settings.json` の `check_updates`）をオフにすると、起動時の確認が止まります。メニューからの確認は引き続き使えます。
+- スキップしたバージョン（`skipped_update`）は起動時に再表示されません。メニューから確認すると表示されます。
+- リクエストはマニフェストへの匿名の GET だけで、このコンピューターの情報は送信しません。
+- ブラウザーでは、音楽ページがサービスの起動ごとに 1 回問い合わせ（`/api/update`）、Release ページへのリンクを表示します。ターミナルでは `acemusic update` が同じ確認をしてインストールコマンドを表示します。コマンドライン自体は置き換えられません。
+- Linux では AppImage が自分で更新されます。`.deb` と `.rpm` はシステムのパッケージツールで更新され、管理者パスワードを求められます。
+
+### ローカルでアップデートを試す
+
+先に古いクライアント（デバッグ用の .app）をビルドし、バージョン（`tauri.conf.json`、デスクトップの `Cargo.toml`、`src/crates/acemusic/Cargo.toml`）を上げてから署名鍵付きで新しいバージョンをビルドします。インストーラーとマニフェストをローカルで配信し、古いクライアントにそれを読ませます。
+
+```sh
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/acemusic-updater.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+python src/tools/build_desktop.py --bundles app,dmg           # the newer version
+mkdir -p /tmp/update && cp src/desktop/src-tauri/target/release/bundle/*/*.sig /tmp/update/
+cp src/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz /tmp/update/
+python src/tools/write_update_manifest.py --packages /tmp/update --tag v0.2.0 --repository local/test
+# write_update_manifest.py points at GitHub; point the URLs at the local server instead:
+sed -i '' 's#https://github.com/local/test/releases/download/v0.2.0/#http://127.0.0.1:8765/#' /tmp/update/latest.json
+(cd /tmp/update && for f in *.app.tar.gz; do mv "$f" "${f// /.}"; done; python3 -m http.server 8765) &
+# The older client, as a debug .app bundle (built before raising the version):
+#   python src/tools/build_desktop.py --debug --bundles app
+ACEMUSIC_UPDATE_URL=http://127.0.0.1:8765/latest.json \
+  "src/desktop/src-tauri/target/debug/bundle/macos/ACE Music.app/Contents/MacOS/acemusic-desktop"
+```
+
+デバッグビルドは `http://` のマニフェストを受け付けます。リリースビルドには HTTPS が必要です。
+
 ## 環境の保存場所とアップグレード
 
 | プラットフォーム | 実行環境のルートディレクトリ |

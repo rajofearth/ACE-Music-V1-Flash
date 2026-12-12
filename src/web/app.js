@@ -449,7 +449,12 @@ function neighbour(step) {
 function showSong() {
   const song=active?.song;
   $("song-head").hidden=$("song-place").hidden=!song;
-  if(!song) return;
+  if(!song) {
+    $("bar-cover-play").hidden=true;
+    $("bar-like").disabled=$("bar-dislike").disabled=true;
+    $("bar-title").textContent="";
+    return;
+  }
   $("song-cover").src=$("bar-cover").src=song.cover;
   $("bar-cover-play").hidden=false;
   $("bar-like").disabled=$("bar-dislike").disabled=false;
@@ -489,6 +494,37 @@ $("song-cover-play").onclick=$("bar-cover-play").onclick=()=>player.toggle().cat
 $("song-title").onchange=()=>updateSong(active.id,{title:$("song-title").value.trim()}).catch((e)=>error(e.message));
 $("song-title").onkeydown=(event)=>{ if(event.key==="Enter") $("song-title").blur(); };
 $("song-workspace").onchange=()=>updateSong(active.id,{workspace:$("song-workspace").value}).catch((e)=>error(e.message));
+// In a desktop webview window.confirm can return without displaying a prompt.
+// Only the explicit confirmation button may send a deletion request.
+const deleteDialog=$("delete-song-dialog");
+$("delete-song").onclick=()=>{
+  if(!active) return;
+  deleteDialog.dataset.session=active.id;
+  $("delete-song-message").textContent=t("song.delete_confirm",{name:$("song-title").value||active.song.title});
+  deleteDialog.showModal();
+};
+$("delete-song-cancel").onclick=()=>deleteDialog.close();
+$("delete-song-confirm").onclick=async()=>{
+  const version=active;
+  if(!deleteDialog.open) return;
+  deleteDialog.close();
+  if(!version || version.id!==deleteDialog.dataset.session || $("delete-song").disabled) return;
+  $("delete-song").disabled=true;
+  try {
+    error("");
+    await changeLibrary("delete_song",{id:version.id});
+    versions.delete(version.id);
+    if(reference?.id===version.id) { reference=null; showReference(); }
+    if(active===version) {
+      autoplay=false;
+      showSongFull(false);
+      displayVersion(null);
+    }
+  } catch(e) {
+    if(active===version) $("delete-song").disabled=false;
+    error(e.message);
+  }
+};
 $("change-cover").onclick=()=>$("cover-file").click();
 $("cover-file").onchange=async(event)=>{
   const file=event.target.files[0];
@@ -662,6 +698,7 @@ function changeState(state) {
   $("status").textContent=statusText(state);
   const busy=["queued","running","pausing"].includes(state);
   showGenerate();
+  $("delete-song").disabled=!active||busy;
   $("initialize-model").disabled=busy||!modelReady;
   $("weight-bits").disabled=busy||!modelReady;
   $("pause").disabled=!modelReady||(state!=="paused"&&state!=="running");
@@ -813,6 +850,7 @@ async function watch(version, token, cursor=0) {
         cursor=event.seq;
         version.cursor=cursor;
       }
+      if(token!==epoch) return;
       if (data.events.length<256 && ["complete","paused","stopped","failed"].includes(data.status)) {
         changeState(data.status);
         loadHistory();
@@ -832,24 +870,33 @@ function openVersion(version, fresh=false) {
   if (!versions.has(version.id)) versions.set(version.id,version);
   else Object.assign(versions.get(version.id),version);
   version=versions.get(version.id);
-  active=version;
   version.trackLoad=null;
   version.mix=["complete","stopped"].includes(version.status) ? "track" : "preview";
+  displayVersion(version,fresh);
+  watch(version,epoch);
+}
+
+// Opening a song and clearing a deleted song both retire the old player and event stream.
+function displayVersion(version, fresh=false) {
+  ++epoch;
+  active=version;
   $("history-list").querySelectorAll("button[data-session]").forEach((button)=>{
-    button.setAttribute("aria-current",String(button.dataset.session===version.id));
+    button.setAttribute("aria-current",String(button.dataset.session===version?.id));
   });
   const location=new URL(window.location.href);
-  location.searchParams.set("session",version.id);
+  if(version) location.searchParams.set("session",version.id);
+  else location.searchParams.delete("session");
   window.history.replaceState(null,"",location);
-  $("download").dataset.session=version.id;
-  setDownloadFormat($("download-format").value);
-  $("download-box").hidden=false;
-  $("seed").textContent=t("now.seed",{seed:version.options.seed});
+  $("download").dataset.session=version?.id||"";
+  if(version) setDownloadFormat($("download-format").value);
+  else $("download").removeAttribute("href");
+  $("download-box").hidden=!version;
+  $("seed").textContent=version?t("now.seed",{seed:version.options.seed}):"";
   $("trace").replaceChildren();
   timeline=[]; firstAudio=undefined; windowDecoded=false;
   drawTimeline();
   setMetadata({});
-  $("song-caption").textContent=version.options.caption||"";
+  $("song-caption").textContent=version?.options.caption||"";
   showSong();
   showCollections();
   showLyrics();
@@ -865,14 +912,13 @@ function openVersion(version, fresh=false) {
   clearTimeout(scoreTimer); scoreTimer=undefined;
   scorePending=undefined;
   player.reset(); score.reset();
-  score.batch=version.options.score_batch||4;
-  score.cap=version.options.max_duration;
+  score.batch=version?.options.score_batch||4;
+  score.cap=version?.options.max_duration;
   showAudio("paused",0,0);
   marks=new Set(); waits.audio=waits.abc=0;
   submitted=fresh?performance.now():0;
-  changeState(version.status);
-  $("reuse-inputs").disabled=false;
-  watch(version,++epoch);
+  changeState(version?.status||"idle");
+  $("reuse-inputs").disabled=!version;
 }
 
 async function control(action, payload={}) {
@@ -1050,6 +1096,15 @@ $("apply-abc").onclick=()=>{
   catch(e) { error(e.message); }
 };
 
+// The file a background service writes to; a service run in a terminal writes there instead.
+// Declared before the first readiness is shown, which names it after a failed warmup.
+let serviceLog=null;
+const showServiceLog=()=>{
+  const line=$("service-log");
+  line.hidden=!serviceLog;
+  line.textContent=serviceLog ? t("model.failed.log",{path:serviceLog}) : "";
+};
+
 // Icons for what the model chip reports: the language model's precision, its core passes,
 // and the DiT's audio window.
 const MODEL_ICONS={
@@ -1098,7 +1153,8 @@ function showModelReadiness(info) {
   guidance.closest("label").hidden=guidance.disabled;
   $("wake-models").hidden=readiness!=="cold";
   $("model-readiness").textContent=modelReady?parts.join(t("list.separator")):
-    t(({failed:"model.failed.note",cold:"model.cold",profiling:"model.profiling"})[readiness]||"model.warming.note");
+    t(({failed:"model.failed.note",cold:"model.cold",profiling:"model.profiling"})[readiness]||"model.warming.note")+
+    (readiness==="failed" && serviceLog ? " "+t("model.failed.log",{path:serviceLog}) : "");
   changeState(active?.status||"idle");
   if(info.busy) $("initialize-model").disabled=$("weight-bits").disabled=true;
   $("retake").disabled=!modelReady||!player.frontier;
@@ -1221,6 +1277,7 @@ function renderText() {
   drawTimeline();
   showLyrics();
   showCollections();
+  showServiceLog();
   if(mode==="live") loadHistory();
 }
 $("language").onchange=()=>{ setLanguage($("language").value); renderText(); };
@@ -1437,6 +1494,10 @@ $("upload-file").onchange=async(e)=>{
 // kept. Saving restarts the service with them; the page reloads once it answers again.
 const LAUNCH_SWITCHES=["low_vram","split_vocab","decoder_half"];
 let launchPlan=null;
+// The cap only applies while the audio models take turns.
+const showAudioBudget=()=>{
+  $("launch-audio_vram_gib").disabled=!$("launch-low_vram").checked;
+};
 const launchMode=()=>document.querySelector('input[name="launch-mode"]:checked')?.value;
 // On Apple silicon only streamed or staged is chosen; the precision has its own switch.
 const launchMlx=()=>launchPlan?.recommended?.runtime==="mlx";
@@ -1444,6 +1505,8 @@ const fillLaunch=(choices)=>{
   if (choices.precision) $("launch-precision").value=choices.precision;
   $("launch-staged").value=String(Boolean(choices.staged));
   LAUNCH_SWITCHES.forEach((name)=>{ $(`launch-${name}`).checked=Boolean(choices[name]); });
+  $("launch-audio_vram_gib").value=choices.audio_vram_gib ?? "";
+  showAudioBudget();
 };
 const showLaunchMode=()=>{
   const manual=launchMode()==="manual";
@@ -1453,6 +1516,10 @@ const showLaunchMode=()=>{
 };
 const showLaunch=(found)=>{
   launchPlan=found;
+  serviceLog=found.log||null;
+  showServiceLog();
+  // A failed warmup was shown before its log was known.
+  if(lastInfo?.readiness==="failed") showModelReadiness(lastInfo);
   const depth=$("launch-loop-depth");
   depth.value=String(found.loop_depth ?? 2);
   depth.disabled=["cli","env"].includes(found.loop_depth_source);
@@ -1471,6 +1538,7 @@ const showLaunch=(found)=>{
     ...LAUNCH_SWITCHES.filter((name)=>plan[name]).map((name)=>t(`settings.${name}.short`))];
   $("launch-precision").closest("label").hidden=mlx;
   LAUNCH_SWITCHES.forEach((name)=>{ $(`launch-${name}`).closest("label").hidden=mlx; });
+  $("launch-audio_vram_gib").closest("label").hidden=mlx;
   $("launch-recommended").textContent=parts.join(" · ");
   const manual=found.mode==="manual";
   document.querySelector(`input[name="launch-mode"][value="${manual?"manual":"auto"}"]`).checked=true;
@@ -1486,10 +1554,13 @@ const launchChoices=()=>{
   }
   if (launchMode()!=="manual") return {mode:"auto",loop_depth:depth};
   if (launchMlx()) return {mode:"manual",loop_depth:depth,staged:$("launch-staged").value==="true"};
+  const budget=Number($("launch-audio_vram_gib").value);
   return {mode:"manual",loop_depth:depth,precision:$("launch-precision").value,staged:$("launch-staged").value==="true",
-    ...Object.fromEntries(LAUNCH_SWITCHES.map((name)=>[name,$(`launch-${name}`).checked]))};
+    ...Object.fromEntries(LAUNCH_SWITCHES.map((name)=>[name,$(`launch-${name}`).checked])),
+    ...($("launch-low_vram").checked && budget>0 ? {audio_vram_gib:budget} : {})};
 };
 document.querySelectorAll('input[name="launch-mode"]').forEach((input)=>{ input.onchange=showLaunchMode; });
+$("launch-low_vram").addEventListener("change",showAudioBudget);
 $("settings-open").onclick=()=>$("settings-dialog").showModal();
 // The desktop client opens the page with ?client=desktop; only there is there a tray.
 if (new URLSearchParams(location.search).get("client")==="desktop") {
@@ -1504,6 +1575,61 @@ if (new URLSearchParams(location.search).get("client")==="desktop") {
   };
 }
 $("settings-close").onclick=()=>$("settings-dialog").close();
+
+// Whether a newer ACE Music is published (/api/update, which asks GitHub only when told to).
+// In a browser the page asks once per service start and offers the release page. The desktop
+// client checks at its own start and installs from a native dialog: there "Check now" opens
+// /__desktop/update, which the client intercepts instead of loading.
+const DESKTOP_CLIENT=new URLSearchParams(location.search).get("client")==="desktop";
+const UPDATE_LATER_MS=24*3600*1000;
+function showUpdateStatus(state) {
+  $("update-auto").checked=Boolean(state.auto);
+  const status=$("update-status");
+  if (!state.checked) status.textContent="";
+  else if (state.error) status.textContent=t("settings.updates.failed",{error:state.error});
+  else if (state.available) status.textContent=t("update.available",{version:state.latest,current:state.current});
+  else status.textContent=t("settings.updates.latest",{current:state.current});
+}
+function offerUpdate(state, asked=false) {
+  const notice=$("app-update");
+  if (DESKTOP_CLIENT || !state.available) { notice.hidden=true; return; }
+  if (!asked && (state.latest===state.skipped || Date.now()-Number(stored("update-later")||0)<UPDATE_LATER_MS)) return;
+  $("app-update-text").textContent=t("update.available",{version:state.latest,current:state.current});
+  $("app-update-go").href=state.url;
+  $("app-update-skip").onclick=async()=>{
+    notice.hidden=true;
+    await api("/api/update",{skip:state.latest}).catch(()=>{});
+  };
+  notice.hidden=false;
+}
+$("app-update-later").onclick=()=>{ store("update-later",String(Date.now())); $("app-update").hidden=true; };
+$("app-update-go").addEventListener("click",()=>{ $("app-update").hidden=true; });
+api("/api/update").then((response)=>response.json()).then(async(state)=>{
+  $("update-settings").hidden=false;
+  showUpdateStatus(state);
+  if (!DESKTOP_CLIENT && state.auto && !state.checked) {
+    state=await (await api("/api/update",{check:true})).json();
+    showUpdateStatus(state);
+  }
+  offerUpdate(state);
+}).catch(()=>{ /* a tunnel to another service has no update route */ });
+$("update-auto").onchange=async(event)=>{
+  try { showUpdateStatus(await (await api("/api/update",{auto:event.target.checked})).json()); }
+  catch (failure) { event.target.checked=!event.target.checked; $("update-status").textContent=serverText(failure.message); }
+};
+$("update-check").onclick=async()=>{
+  if (DESKTOP_CLIENT) { location.assign("/__desktop/update"); return; }
+  const button=$("update-check");
+  button.disabled=true;
+  $("update-status").textContent=t("settings.updates.checking");
+  try {
+    const state=await (await api("/api/update",{check:true})).json();
+    showUpdateStatus(state);
+    offerUpdate(state,true);
+  } catch (failure) {
+    $("update-status").textContent=serverText(failure.message);
+  } finally { button.disabled=false; }
+};
 api("/api/settings").then((response)=>response.json()).then((directories)=>{
   $("models-directory").value=directories.models;
   $("audio-directory").value=directories.audio;

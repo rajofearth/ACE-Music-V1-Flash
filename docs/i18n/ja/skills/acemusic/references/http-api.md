@@ -117,6 +117,7 @@ Web ページと `acemusic` コマンドは、このサービス（`acemusic ser
 | `POST /api/library/upload`（本文：オーディオファイル、ヘッダー：`X-Filename`、`X-Workspace`、URL エンコード） | オーディオのみの新しい曲です。タイトル、説明、歌詞はファイルのタグから取得します。 |
 | `GET /api/library` | ワークスペースとプレイリストです。 |
 | `POST /api/library` `{"action": …}` | `create_workspace` / `create_playlist` `{name}`、`rename_…` `{id, name}`、`delete_…` `{id}`、`add_song` / `remove_song` `{id, song}` |
+| `POST /api/library` `{"action":"delete_song","id":…}` | 曲とライブラリ内のファイルを完全に削除し、すべてのプレイリストからも削除します。生成の終了または一時停止を待ってから実行してください。 |
 | `GET /examples.json` | 200 件のプロンプト例です。`id`、`language`、`family`、`style`、`caption`、`lyrics` が含まれます。 |
 | `GET /api/prompts` | `{"prompts": [...]}`：保存済みのプロンプトを新しい順に返します。各プロンプトには `id`（`m…`）、`name`、`caption`、`lyrics`、`language`、`style`、`created` が含まれます。 |
 | `POST /api/prompts` `{"action": …}` | `save` `{caption, lyrics, name, language, style}`（同じ説明と歌詞が保存済みの場合は、そのプロンプトを返します）、`update` `{id, …fields}`、`delete` `{id}` |

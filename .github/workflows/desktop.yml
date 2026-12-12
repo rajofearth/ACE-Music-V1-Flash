@@ -201,6 +201,11 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          # The updater's signing key (tauri.conf.json holds its public half). With it each
+          # installer gets a .sig file and the release a latest.json; without it the
+          # installers are built as before and clients are not offered the release.
+          SIGN_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGN_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           options=()
           if [[ "$ONLINE_WEBVIEW" == true ]]; then options+=(--online-webview); fi
@@ -215,11 +220,22 @@ jobs:
             export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
             printf '%s' "$SIGN_APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
           fi
+          if [[ -n "$SIGN_TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$SIGN_TAURI_SIGNING_PRIVATE_KEY"
+            export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SIGN_TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+          fi
           if [[ "$RUNNER_OS" == Windows && -n "$WINDOWS_SIGN_COMMAND" ]]; then
             options+=(--windows-sign-command "$WINDOWS_SIGN_COMMAND")
           fi
           python src/tools/build_desktop.py --target "$TARGET" --cli-binary "target/release/acemusic$SUFFIX" \
             --bundles "$BUNDLES" "${options[@]}"
+          # What the updater installs, beside its signature, in one flat folder for the release.
+          bundle="src/desktop/src-tauri/target/$TARGET/release/bundle"
+          mkdir -p dist-updater
+          shopt -s nullglob
+          for signature in "$bundle"/*/*.sig; do
+            cp "$signature" "${signature%.sig}" dist-updater/
+          done
 
       - name: Package standalone CLI
         if: contains(matrix.tasks, 'package-cli')
@@ -275,6 +291,15 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      # Present only when the updater's signing key is set: the files latest.json lists.
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tasks, 'package-desktop') && hashFiles('dist-updater/*') != ''
+        with:
+          name: desktop-updater-${{ matrix.target }}${{ matrix.offline && '-offline-webview' || '' }}
+          path: dist-updater/*
+          if-no-files-found: ignore
+          compression-level: 0
+
   # A version tag publishes what install.sh and install.ps1 download: the programs with
   # their checksums, the two install scripts and the desktop installers.
   # A release created with GITHUB_TOKEN does not trigger another workflow.
@@ -298,10 +323,30 @@ jobs:
           sparse-checkout: |
             /src/tools/install.sh
             /src/tools/install.ps1
+            /src/tools/write_update_manifest.py
+            /src/desktop/src-tauri/tauri.conf.json
       - uses: actions/download-artifact@v4
         with:
           path: packages
           merge-multiple: true
+      - name: Write the desktop update manifest
+        # latest.json lists the signed installers; the clients of earlier versions read it
+        # from releases/latest/download/latest.json.
+        run: python3 src/tools/write_update_manifest.py --packages packages --tag "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY"
+      - name: Add installers under names without the version
+        # releases/latest/download/<name> then always fetches the newest installer, so the
+        # README and the website can link to the download itself.
+        run: |
+          shopt -s nullglob
+          cd packages
+          copy() { for file in $1; do cp "$file" "$2"; done; }
+          copy '*_aarch64.dmg' ACE-Music-macOS-arm64.dmg
+          copy '*_x64-setup.exe' ACE-Music-Windows-x64-setup.exe
+          copy '*_x64_en-US.msi' ACE-Music-Windows-x64.msi
+          copy '*_amd64.AppImage' ACE-Music-Linux-x86_64.AppImage
+          copy '*_amd64.deb' ACE-Music-Linux-x86_64.deb
+          copy '*.x86_64.rpm' ACE-Music-Linux-x86_64.rpm
+          ls -l
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -323,5 +368,5 @@ jobs:
             diff -u "$RUNNER_TEMP/published" "$RUNNER_TEMP/built"
             gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/replacements/"*
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes "${assets[@]}"
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --latest "${assets[@]}"
           fi

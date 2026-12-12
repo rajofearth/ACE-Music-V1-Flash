@@ -119,6 +119,7 @@
 | `POST /api/library/upload`（请求体：音频文件；请求头 `X-Filename`、`X-Workspace` 的值使用 URL 编码） | 只有音频的新歌曲；标题、描述和歌词取自文件标签 |
 | `GET /api/library` | 工作区和歌单 |
 | `POST /api/library` `{"action": …}` | `create_workspace` / `create_playlist` `{name}`、`rename_…` `{id, name}`、`delete_…` `{id}`、`add_song` / `remove_song` `{id, song}` |
+| `POST /api/library` `{"action":"delete_song","id":…}` | 永久删除歌曲、曲库中的相关文件及所有歌单中的对应条目。请等生成完成或暂停后再删除。 |
 | `GET /examples.json` | 200 条示例提示词：`id`、`language`、`family`、`style`、`caption`、`lyrics` |
 | `GET /api/prompts` | `{"prompts": [...]}`：已保存的提示词，按从新到旧排列；每条包含 `id`（`m…`）、`name`、`caption`、`lyrics`、`language`、`style`、`created` |
 | `POST /api/prompts` `{"action": …}` | `save` `{caption, lyrics, name, language, style}`（描述和歌词相同时，返回已保存的提示词）、`update` `{id, …fields}`、`delete` `{id}` |

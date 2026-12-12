@@ -236,6 +236,7 @@ pub fn parser() -> Command {
         .subcommand(model_source(client("setup", "Prepare the shared Python environment with uv; does not start models"))
             .arg(flag("with-drafter", "Enable DSpark for the selected LM; prepare the vLLM music drafter locally")))
         .subcommand(client("hardware", "Show this computer's GPU and the launch configuration chosen for it"))
+        .subcommand(client("update", "Check whether a newer release of ACE Music is published"))
         .subcommand(model_source(client("download", "Download the model files this computer's configuration loads"))
             .arg(flag("dry-run", "Show what would be downloaded and stop")))
         .subcommand(serve).subcommand(service).subcommand(run)

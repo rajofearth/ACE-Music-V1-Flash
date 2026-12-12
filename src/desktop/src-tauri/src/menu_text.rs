@@ -39,7 +39,16 @@ pub struct Current(pub Mutex<HashMap<String, String>>);
 impl Current {
     /// One label, with `{error}` replaced by the given text.
     pub fn text(&self, key: &str, error: &str) -> String {
-        self.0.lock().unwrap()[key].replace("{error}", error)
+        self.fill(key, &[("error", error)])
+    }
+
+    /// One label, with each `{name}` replaced by its value.
+    pub fn fill(&self, key: &str, values: &[(&str, &str)]) -> String {
+        let mut text = self.0.lock().unwrap()[key].clone();
+        for (name, value) in values {
+            text = text.replace(&format!("{{{name}}}"), value);
+        }
+        text
     }
 }
 
@@ -61,6 +70,31 @@ mod tests {
             "Sair"
         );
         assert!(supported("pt-BR") && !supported("pt") && !supported("constructor"));
+    }
+
+    #[test]
+    fn every_language_has_every_label() {
+        let catalog = catalog();
+        let english = &catalog["en"];
+        for (language, labels) in &catalog {
+            let mut missing: Vec<_> = english
+                .keys()
+                .filter(|key| !labels.contains_key(*key))
+                .collect();
+            missing.sort();
+            assert!(missing.is_empty(), "{language} lacks {missing:?}");
+            assert_eq!(labels.len(), english.len(), "{language}");
+        }
+    }
+
+    #[test]
+    fn update_text_names_both_versions() {
+        let current = Current(Mutex::new(for_languages(["en".into()])));
+        let text = current.fill(
+            "update_available",
+            &[("version", "0.2.0"), ("current", "0.1.0")],
+        );
+        assert!(text.starts_with("ACE Music 0.2.0 is available; this is 0.1.0."));
     }
 
     #[test]

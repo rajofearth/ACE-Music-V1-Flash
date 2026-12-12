@@ -355,7 +355,8 @@ pub fn for_apple(chip: &str) -> Plan {
         } else {
             "Apple silicon"
         },
-        // What MLX loads unless the page asks for another: 4-bit, quantized from `lm`.
+        // What MLX loads unless the page asks for another: 4-bit, from `lm-mlx-4bit` when
+        // it is installed, else quantized from `lm` as it loads.
         precision: Precision::Int4,
         staged: !large,
         drafter: Drafter::Yes,

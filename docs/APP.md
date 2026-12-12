@@ -168,6 +168,8 @@ A song that was generated with a score is covered directly. Any other song has t
 
 A click on a song makes it the current song. In **Current song**, **Workspace** moves the song to another workspace and **Playlists** adds it to playlists or removes it.
 
+In **Current song**, choose **Delete song** and confirm to permanently remove the song, its library files and all playlist entries. Copies you downloaded stay on disk.
+
 The songs are files in the audio folder shown in **Settings**. They stay there when ACE Music is updated or removed.
 
 ## Settings

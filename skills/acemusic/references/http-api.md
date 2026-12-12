@@ -22,6 +22,8 @@ The service (`acemusic serve`, default `http://127.0.0.1:23765`) is what the pag
 | `POST /api/settings` `{"models": DIR, "audio": DIR, "launch": {...}}` | Saves the folders and restarts the service on them (202). `launch` is optional and leaves the saved launch choices alone when absent: `{"mode": "auto"}` for the configuration chosen for the GPU, or `{"mode": "manual", ...}` with any of `precision`, `staged`, `low_vram`, `split_vocab`, `decoder_half`. An unknown field or a wrong type is refused. `GET /api/launch` reports the recommendation and what was applied. |
 | `GET /api/desktop` | `close_to_tray`: what closing the desktop window does |
 | `POST /api/desktop` `{"close_to_tray": BOOL}` | Saves it to the settings file; the service is not restarted |
+| `GET /api/update` | `current` (this version), `auto` (check at start), `skipped` (a version the user skipped, or null), `checked` (whether this service has asked since it started); after a check also `latest`, `available`, `url` (the release page), `notes` and `error`. Does not reach the network |
+| `POST /api/update` `{"auto": BOOL, "skip": VERSION \| null, "check": true}` | Saves `auto` and `skip` to the settings file; with `check: true` asks GitHub for the newest release (the release's `latest.json`, else the latest-release API) and returns the new status |
 | `POST /api/model/initialize` `{"weight_bits": 4 \| 8 \| 16}` | Reloads the language model at another precision (MLX backend only; 202) |
 
 ## Performance profile
@@ -107,6 +109,7 @@ latest snapshot of any active pass. Retained prefixes on resume are excluded fro
 | `POST /api/library/upload` (body: the audio file; headers `X-Filename`, `X-Workspace`, URL-encoded) | A new song with only audio; title, description and lyrics come from the file's tags |
 | `GET /api/library` | Workspaces and playlists |
 | `POST /api/library` `{"action": …}` | `create_workspace` / `create_playlist` `{name}`, `rename_…` `{id, name}`, `delete_…` `{id}`, `add_song` / `remove_song` `{id, song}` |
+| `POST /api/library` `{"action":"delete_song","id":…}` | Permanently deletes the song, its library files and all playlist entries. Wait until generation has finished or paused. |
 | `GET /examples.json` | The 200 example prompts: `id`, `language`, `family`, `style`, `caption`, `lyrics` |
 | `GET /api/prompts` | `{"prompts": [...]}`: saved prompts, newest first; each has `id` (`m…`), `name`, `caption`, `lyrics`, `language`, `style`, `created` |
 | `POST /api/prompts` `{"action": …}` | `save` `{caption, lyrics, name, language, style}` (the same description and lyrics return the prompt already saved), `update` `{id, …fields}`, `delete` `{id}` |

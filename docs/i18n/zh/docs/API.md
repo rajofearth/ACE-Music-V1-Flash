@@ -420,6 +420,7 @@ curl -s -X POST $ACE/api/library/upload -H 'X-Filename: original.flac' --data-bi
 | `rename_workspace`, `rename_playlist` | `id`, `name` |
 | `delete_workspace`, `delete_playlist` | `id` |
 | `add_song`, `remove_song` | `id`（歌单）、`song` |
+| `delete_song` | `id` — 永久删除歌曲、曲库中的相关文件及所有歌单中的对应条目。请等生成完成或暂停后再删除。 |
 
 <a id="prompts"></a>
 
@@ -467,6 +468,18 @@ curl -s -X POST $ACE/api/library/upload -H 'X-Filename: original.flac' --data-bi
 ### `GET /api/desktop` 和 `POST /api/desktop`
 
 `{"close_to_tray": true}`：是否在关闭桌面窗口时将其隐藏到托盘。保存此设置不会重启服务。
+
+### `GET /api/update` 和 `POST /api/update`
+
+是否发布了更新的 ACE Music。`GET` 只报告已知信息，不访问网络：
+
+```json
+{"current": "0.1.0", "auto": true, "skipped": null, "checked": true,
+ "latest": "0.2.0", "available": true, "notes": null,
+ "url": "https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/tag/v0.2.0", "error": null}
+```
+
+服务启动后还没检查过时 `checked` 为 false；`latest`、`available`、`notes`、`url` 和 `error` 随检查结果一起返回。`POST` 保存 `auto`（启动时检查；`settings.json` 中的 `check_updates`）和 `skip`（不再提示的版本，或 `null`；`skipped_update`），带 `"check": true` 时立即检查：读取 Release 的 `latest.json`，没有时使用 GitHub 的 latest-release API。请求不携带这台电脑的任何信息。`ACEMUSIC_UPDATE_URL` 可指定其他清单，用于测试或镜像。
 
 <a id="performance-profile"></a>
 

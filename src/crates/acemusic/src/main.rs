@@ -80,7 +80,7 @@ fn download(options: &clap::ArgMatches, python: Option<&std::path::Path>) -> any
         None
     };
     let local_target = if runtime == Runtime::Mlx {
-        Some(root.join("lm"))
+        Some(fetch::mlx_target(&root, precision))
     } else {
         acemusic::plan::resolve_target(&root, precision).0
     };
@@ -310,6 +310,39 @@ fn finish_setup(
     Ok(0)
 }
 
+/// `acemusic update`: whether a newer release is published, and how to install it. The
+/// command line does not replace itself: the install script installs the new release.
+fn update(json: bool) -> anyhow::Result<i32> {
+    use acemusic::update;
+    if json {
+        let status = update::check();
+        println!("{status}");
+        return Ok(if status["error"].is_null() { 0 } else { 1 });
+    }
+    let found = update::latest()?;
+    if !update::newer(&found.version, update::CURRENT) {
+        println!("acemusic {} is the latest release.", update::CURRENT);
+        return Ok(0);
+    }
+    println!(
+        "acemusic {} is available (this is {}).\n{}",
+        found.version,
+        update::CURRENT,
+        update::release_page(&found.version)
+    );
+    let script = format!(
+        "https://github.com/{}/releases/latest/download",
+        update::REPOSITORY
+    );
+    if cfg!(windows) {
+        println!("Install it with: irm {script}/install.ps1 | iex");
+    } else {
+        println!("Install it with: curl -fsSL {script}/install.sh | sh");
+    }
+    println!("The desktop client updates itself from its menu: Check for Updates.");
+    Ok(0)
+}
+
 fn run() -> anyhow::Result<i32> {
     let matches = args::parser().get_matches();
     if matches.get_flag("version") {
@@ -340,6 +373,9 @@ fn run() -> anyhow::Result<i32> {
             println!("Python: {}", python.display());
         }
         return Ok(0);
+    }
+    if name == "update" {
+        return update(options.get_flag("json"));
     }
     if name == "hardware" {
         let hardware = acemusic::hardware::detect();

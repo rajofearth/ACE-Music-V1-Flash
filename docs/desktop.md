@@ -18,7 +18,7 @@ The first time, the desktop shows its setup steps before starting anything:
 
 1. **This computer**: the graphics card, its memory and the system memory, found without Python.
 2. **How the models will run**: the configuration chosen for the card (language-model precision, streamed or staged, the memory switches), with a note when it has not been run on a card of that size. On Apple silicon the only choice is streamed or staged. "Choose my own" opens the choices; a changed choice is saved as your own and "Back to the recommendation" drops it.
-3. **Model files**: the folder that holds `lm` (or `lm-int8`, `lm-int4`, `lm-fp8`, `lm-mxfp8`), `dit` and `decoder`; on Apple silicon `lm`, `drafter`, `dit` and `decoder`. The page says what it found there and, when the chosen precision is not installed, which one will be loaded instead. **Download the models** on the same step fetches what the chosen configuration loads, from Hugging Face or ModelScope, into that folder (or a default one when none is chosen); it shows the size first, can be stopped, and continues where it stopped. A private repository asks for an access token, which is used for the download and not saved.
+3. **Model files**: the folder that holds `lm` (or `lm-int8`, `lm-int4`, `lm-fp8`, `lm-mxfp8`), `dit` and `decoder`; on Apple silicon `lm-mlx-4bit` (or `lm`), `drafter`, `dit` and `decoder`. The page says what it found there and, when the chosen precision is not installed, which one will be loaded instead. **Download the models** on the same step fetches what the chosen configuration loads, from Hugging Face or ModelScope, into that folder (or a default one when none is chosen); it shows the size first, can be stopped, and continues where it stopped. A private repository asks for an access token, which is used for the download and not saved.
 
 "Start" saves the choices to `settings.json` (`models`, `launch`, `onboarded`) and starts the service with them; the service applies them as described in [the service guide](../skills/acemusic/references/service.md#launch-configuration-chosen-for-the-gpu). Later launches go straight to the service. The fourth step, **Start**, shows the environment setup and the service start with the time taken and the log.
 
@@ -123,6 +123,51 @@ between requests; each song does not reinstall dependencies or reload ready mode
 - External web links open in the system browser. The served music page receives no
   native setup permissions.
 
+## Updates
+
+The client checks for a newer release a few seconds after it starts, and when asked:
+**Check for Updates…** in the application and tray menus, or **Check now** under
+Settings → Updates on the music page. It reads `latest.json` from the latest GitHub
+Release. When a newer version is published a dialog offers **Install and Restart**,
+**Skip This Version** and **Later**. Installing downloads the installer for this
+platform, verifies its signature against the public key in `tauri.conf.json`, stops the
+service this client started (a service started elsewhere keeps running), installs and
+opens the new version, which prepares its Python environment as for any upgrade.
+
+- **Check for a new version at start** (Settings → Updates, `check_updates` in
+  `settings.json`) turns the check at start off; the menu item still works.
+- A skipped version (`skipped_update`) is not offered at start again; asking from the menu
+  offers it.
+- The request is an anonymous GET of the manifest; nothing about the computer is sent.
+- In a browser the music page asks the service once per start (`/api/update`) and links
+  to the release page. `acemusic update` does the same in a terminal and prints the
+  install command; the command line does not replace itself.
+- On Linux the AppImage updates itself; `.deb` and `.rpm` installations update through
+  the system's package tools, which ask for the administrator password.
+
+### Test an update locally
+
+Build the newer client (with a higher `version` in `tauri.conf.json`, the desktop
+`Cargo.toml` and `src/crates/acemusic/Cargo.toml`) with the signing key, serve its
+installer and a manifest, and point an older debug client at it:
+
+```sh
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/acemusic-updater.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+python src/tools/build_desktop.py --bundles app,dmg           # the newer version
+mkdir -p /tmp/update && cp src/desktop/src-tauri/target/release/bundle/*/*.sig /tmp/update/
+cp src/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz /tmp/update/
+python src/tools/write_update_manifest.py --packages /tmp/update --tag v0.2.0 --repository local/test
+# write_update_manifest.py points at GitHub; point the URLs at the local server instead:
+sed -i '' 's#https://github.com/local/test/releases/download/v0.2.0/#http://127.0.0.1:8765/#' /tmp/update/latest.json
+(cd /tmp/update && for f in *.app.tar.gz; do mv "$f" "${f// /.}"; done; python3 -m http.server 8765) &
+# The older client, as a debug .app bundle (built before raising the version):
+#   python src/tools/build_desktop.py --debug --bundles app
+ACEMUSIC_UPDATE_URL=http://127.0.0.1:8765/latest.json \
+  "src/desktop/src-tauri/target/debug/bundle/macos/ACE Music.app/Contents/MacOS/acemusic-desktop"
+```
+
+Debug builds accept an `http://` manifest; release builds require HTTPS.
+
 ## Environment locations and upgrades
 
 | Platform | Runtime root |
@@ -215,6 +260,8 @@ signing secrets; without them the same workflow builds unsigned installers.
 | macOS notarization | secrets `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY` (the `.p8` contents) of an App Store Connect API key, or `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` |
 | Windows signing | variable `WINDOWS_SIGN_COMMAND`, a command that signs the file given as `%1`, and the `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` secrets it uses |
 
+| Update signatures | secret `TAURI_SIGNING_PRIVATE_KEY` (the private key whose public half is `plugins.updater.pubkey` in `tauri.conf.json`) and, if it has one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Without it the release has no `latest.json` and clients are not offered it |
+
 Tauri signs the application, its `acemusic` sidecar and the installer, and staples the
 notarization ticket. Check a downloaded DMG with `spctl -a -vv -t install` and the app
 inside it with `codesign --verify --deep --strict`; check a Windows installer with
@@ -244,7 +291,14 @@ of successful GPU or model acceptance testing.
 
 ### Publish a version
 
-Push a version tag such as `v0.1.0` on the commit to release. The tag workflow
+Set the same version in `src/crates/acemusic/Cargo.toml`, `src/desktop/src-tauri/Cargo.toml`
+and `src/desktop/src-tauri/tauri.conf.json` (a desktop test checks they agree; the release
+job refuses a tag that differs from `tauri.conf.json`), then push a version tag such as
+`v0.1.0` on the commit to release. With the update signing key the release also holds
+`latest.json` and the files it lists, and every client from 0.1.1 on offers the release. The
+release job also adds each installer under a name without the version
+(`ACE-Music-macOS-arm64.dmg`, `ACE-Music-Windows-x64-setup.exe`,
+`ACE-Music-Linux-x86_64.AppImage`, ...), so `releases/latest/download/<name>` is always the newest. The tag workflow
 builds the desktop installers, CLI archives and C++ backend archives, then creates
 one GitHub Release containing those files, their checksums and both install scripts.
 It works in the repository where the tag is pushed. Check the Release assets before

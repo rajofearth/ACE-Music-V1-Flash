@@ -323,9 +323,12 @@ function showModels() {
   const notes = $('models-notes');
   list.replaceChildren();
   notes.replaceChildren();
-  // MLX loads the full-precision folder and always decodes with the draft model.
-  const lm = mlx() ? Boolean(inspection?.precisions.includes('bf16')) : Boolean(inspection?.precisions.length);
-  const ready = Boolean(inspection?.complete) && (!mlx() || (lm && inspection.drafter));
+  // MLX starts at 4 bits, from lm-mlx-4bit or from the full-precision lm, and always
+  // decodes with the draft model. Other runtimes need one of the lm folders.
+  const lm = mlx()
+    ? Boolean(inspection?.precisions.includes('bf16') || inspection?.mlx?.includes('int4'))
+    : Boolean(inspection?.precisions.length);
+  const ready = Boolean(inspection?.complete) && lm && (!mlx() || inspection.drafter);
   if (!inspection) {
     note(notes, t('models.none'));
   } else if (!inspection.exists) {

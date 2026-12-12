@@ -750,6 +750,9 @@ fn serve_once(options: &ArgMatches) -> Result<i32> {
     chosen.report["loop_depth"] = json!(loop_depth);
     chosen.report["loop_depth_source"] = json!(depth_source);
     chosen.report["saved"] = saved["launch"].clone();
+    if let Some(log) = std::env::var_os("ACEMUSIC_SERVICE_LOG") {
+        chosen.report["log"] = json!(PathBuf::from(log));
+    }
     launch_options["loop-depth"] = json!(loop_depth.to_string());
     eprintln!("{}", launch::summary(&chosen.report));
     for note in chosen.report["notes"].as_array().into_iter().flatten() {

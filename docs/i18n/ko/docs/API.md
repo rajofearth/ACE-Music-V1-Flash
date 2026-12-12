@@ -420,6 +420,7 @@ curl -s -X POST $ACE/api/library/upload -H 'X-Filename: original.flac' --data-bi
 | `rename_workspace`, `rename_playlist` | `id`, `name` |
 | `delete_workspace`, `delete_playlist` | `id` |
 | `add_song`, `remove_song` | `id`(플레이리스트), `song` |
+| `delete_song` | `id` — 곡과 라이브러리 내의 관련 파일을 영구 삭제하고 모든 플레이리스트에서 제거합니다. 생성이 끝나거나 일시 중지된 후에 실행하세요. |
 
 <a id="prompts"></a>
 
@@ -467,6 +468,18 @@ curl -s -X POST $ACE/api/library/upload -H 'X-Filename: original.flac' --data-bi
 ### `GET /api/desktop` 및 `POST /api/desktop`
 
 `{"close_to_tray": true}`는 데스크톱 창을 닫을 때 트레이로 숨길지 지정합니다. 이 설정을 저장해도 서비스는 재시작되지 않습니다.
+
+### `GET /api/update`와 `POST /api/update`
+
+더 새로운 ACE Music이 게시되었는지 알려 줍니다. `GET`은 네트워크에 접속하지 않고 알고 있는 내용을 반환합니다.
+
+```json
+{"current": "0.1.0", "auto": true, "skipped": null, "checked": true,
+ "latest": "0.2.0", "available": true, "notes": null,
+ "url": "https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/tag/v0.2.0", "error": null}
+```
+
+이 서비스가 아직 확인하지 않았으면 `checked`는 false입니다. `latest`, `available`, `notes`, `url`, `error`는 확인 결과와 함께 옵니다. `POST`는 `auto`(시작할 때 확인, `settings.json`의 `check_updates`)와 `skip`(다시 알리지 않을 버전 또는 `null`, `skipped_update`)을 저장하고, `"check": true`가 있으면 바로 확인합니다. Release의 `latest.json`을 읽고, 없는 Release는 GitHub의 latest-release API를 읽습니다. 요청에는 컴퓨터에 관한 정보가 들어 있지 않습니다. `ACEMUSIC_UPDATE_URL`로 테스트나 미러용 다른 매니페스트를 지정할 수 있습니다.
 
 <a id="performance-profile"></a>
 

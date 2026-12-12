@@ -242,6 +242,46 @@ class NativeService(unittest.TestCase):
         statuses = [e["status"] for e in events if e["event"] == "status"]
         self.assertLess(statuses.index("pausing"), statuses.index("paused"))
 
+    def test_delete_song_removes_files_and_memberships_across_restart(self):
+        key, other = self.call("/api/sessions", dict(caption="Take", batch=2, duration=0.1))["batch"]
+        self.wait(lambda: self.call(f"/api/sessions/{other}")["status"] == "complete")
+        for name in ("Mix", "Favourites"):
+            library = self.call("/api/library", dict(action="create_playlist", name=name))
+            playlist = library["playlists"][-1]["id"]
+            for song in (key, other):
+                self.call("/api/library", dict(action="add_song", id=playlist, song=song))
+        folder = self.root / "audio/versions" / key
+        (folder / "audio.f32").write_bytes(b"audio")
+        source = self.root / "audio/cover-sources" / key
+        source.mkdir(parents=True)
+        (source / "song.flac").write_bytes(b"transcription source")
+        self.call("/api/library", dict(action="remove_song", id=playlist, song=key))
+        self.assertTrue(folder.is_dir())
+        self.call("/api/library", dict(action="add_song", id=playlist, song=key))
+
+        library = self.call("/api/library", dict(action="delete_song", id=key))
+        self.assertEqual([p["songs"] for p in library["playlists"]], [[other], [other]])
+        self.assertFalse(folder.exists())
+        self.assertFalse(source.exists())
+        with self.assertRaises(urllib.error.HTTPError) as missing:
+            self.call(f"/api/sessions/{key}")
+        with missing.exception as response:
+            self.assertEqual(response.code, 404)
+        self.stop()
+        self.start()
+        self.assertEqual(self.call("/api/library"), library)
+        self.assertEqual([s["id"] for s in self.call("/api/sessions")["sessions"]], [other])
+
+    def test_delete_song_rejects_active_queued_and_unknown_songs(self):
+        keys = self.call("/api/sessions", dict(caption="Busy", batch=2, duration=5))["batch"]
+        self.wait(lambda: len(self.call("/api/info")["running"]) == 1)
+        for key in [*keys, "../versions", "0" * 32]:
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.call("/api/library", dict(action="delete_song", id=key))
+            with error.exception as response:
+                self.assertEqual(response.code, 400)
+        self.assertCountEqual([s["id"] for s in self.call("/api/sessions")["sessions"]], keys)
+
     def test_persistence_collections_prompts_and_restart(self):
         song = self.call("/api/sessions", dict(caption="Morning", duration=0.1))
         key = song["id"]
@@ -404,6 +444,13 @@ class NativeService(unittest.TestCase):
         self.assertEqual(self.cli("service", "stop").returncode, 0)
         with self.assertRaises(ProcessLookupError):
             os.kill(engine_pid, 0)
+
+    def test_background_service_names_its_log_for_the_page(self):
+        # A foreground service writes wherever its caller sent stderr; it names no file.
+        self.assertNotIn("log", self.call("/api/launch"))
+        result = self.cli(*self.background_setup())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.call("/api/launch")["log"], str(self.root / "config/acemusic/service.log"))
 
     def test_start_creates_output_under_symlinked_parent(self):
         arguments = self.background_setup()

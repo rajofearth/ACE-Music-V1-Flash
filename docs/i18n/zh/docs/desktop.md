@@ -82,6 +82,37 @@ GUI 和 CLI 共用一个服务，默认端口为 23765。如果该端口被其�
 
 <a id="environment-locations-and-upgrades"></a>
 
+## 更新
+
+客户端启动几秒后会检查是否有新版本；也可以随时手动检查：应用菜单和托盘菜单里的**检查更新…**，或音乐页面“设置 → 更新”中的**立即检查**。它读取最新 GitHub Release 中的 `latest.json`。有新版本时会弹出对话框，提供**安装并重启**、**跳过这个版本**和**以后再说**。安装时会下载本平台的安装包，用 `tauri.conf.json` 中的公钥校验签名，停止由这个客户端启动的服务（别处启动的服务继续运行），然后安装并打开新版本；新版本会像其他升级一样准备自己的 Python 环境。
+
+- **启动时检查新版本**（设置 → 更新，`settings.json` 中的 `check_updates`）可以关闭启动时的检查；菜单项仍然可用。
+- 跳过的版本（`skipped_update`）启动时不再提示；从菜单手动检查时仍会提示。
+- 请求只是对清单的匿名 GET，不发送这台电脑的任何信息。
+- 在浏览器中，音乐页面在服务每次启动后询问一次（`/api/update`），并链接到 Release 页面。终端里的 `acemusic update` 做同样的检查并打印安装命令；命令行不会替换自己。
+- Linux 上 AppImage 可以自行更新；`.deb` 和 `.rpm` 通过系统包管理工具更新，需要管理员密码。
+
+### 在本机测试更新
+
+先构建较旧的客户端（调试版 .app），再把版本号改高（`tauri.conf.json`、桌面端 `Cargo.toml` 和 `src/crates/acemusic/Cargo.toml`），用签名私钥构建新版本，在本地提供安装包和清单，然后让旧客户端读取它：
+
+```sh
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/acemusic-updater.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+python src/tools/build_desktop.py --bundles app,dmg           # the newer version
+mkdir -p /tmp/update && cp src/desktop/src-tauri/target/release/bundle/*/*.sig /tmp/update/
+cp src/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz /tmp/update/
+python src/tools/write_update_manifest.py --packages /tmp/update --tag v0.2.0 --repository local/test
+# write_update_manifest.py points at GitHub; point the URLs at the local server instead:
+sed -i '' 's#https://github.com/local/test/releases/download/v0.2.0/#http://127.0.0.1:8765/#' /tmp/update/latest.json
+(cd /tmp/update && for f in *.app.tar.gz; do mv "$f" "${f// /.}"; done; python3 -m http.server 8765) &
+# The older client, as a debug .app bundle (built before raising the version):
+#   python src/tools/build_desktop.py --debug --bundles app
+ACEMUSIC_UPDATE_URL=http://127.0.0.1:8765/latest.json \
+  "src/desktop/src-tauri/target/debug/bundle/macos/ACE Music.app/Contents/MacOS/acemusic-desktop"
+```
+
+调试版接受 `http://` 清单；正式版要求 HTTPS。
+
 ## 环境位置与升级
 
 | 平台 | 运行环境根目录 |

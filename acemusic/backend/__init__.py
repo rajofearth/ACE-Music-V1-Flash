@@ -45,6 +45,9 @@ def checkpoint_scheme(path):
     float8 in groups of 32 with a shared exponent (``format: mxfp8-quantized``).
     """
     config = json.loads((Path(path) / "config.json").read_text(encoding="utf-8"))
+    if config.get("quantization"):
+        # Quantized by MLX (src/tools/quantize_lm_mlx.py): vLLM cannot read it.
+        return "mlx"
     quantization = config.get("quantization_config")
     if not quantization:
         return "bf16"
@@ -66,7 +69,55 @@ def checkpoint_scheme(path):
 # What --bits asks of a vLLM checkpoint. FP8 and MXFP8 are also 8 bits but another format,
 # chosen with the service's --precision or a --target, never by --bits 8.
 BITS_SCHEME = {4: "int4", 8: "int8", 16: "bf16"}
-SCHEME_LABEL = {"bf16": "BF16", "int4": "INT4", "int8": "INT8", "fp8": "FP8", "mxfp8": "MXFP8"}
+SCHEME_LABEL = {"bf16": "BF16", "int4": "INT4", "int8": "INT8", "fp8": "FP8", "mxfp8": "MXFP8", "mlx": "MLX-quantized"}
+
+
+def mlx_checkpoint_bits(path, bits):
+    """Check ``--bits`` against an MLX language model that may already be quantized.
+
+    A checkpoint written by ``src/tools/quantize_lm_mlx.py`` (or ``mlx_lm.convert``) carries a
+    ``quantization`` block, and mlx-lm builds its quantized layers as it loads, so ``--bits``
+    cannot change its width. A different ``--bits`` is refused rather than reported as a width
+    the weights do not have. Returns the stored width, or None for a BF16 checkpoint.
+    """
+    config = json.loads((Path(path) / "config.json").read_text(encoding="utf-8"))
+    quantization = config.get("quantization")
+    if not quantization:
+        return None
+    stored = int(quantization["bits"])
+    if stored != int(bits):
+        raise ValueError(
+            f"{path} is already quantized to {stored} bits by MLX; start with --bits {stored}, "
+            "or point --target at the BF16 language model to choose another width"
+        )
+    return stored
+
+
+# Language models MLX quantized ahead of time (src/tools/quantize_lm_mlx.py), by width. The
+# model repository publishes both, and Apple silicon downloads the one for its precision.
+MLX_DIRECTORIES = {4: "lm-mlx-4bit", 8: "lm-mlx-8bit"}
+
+
+def mlx_language_model(models, bits, required=False):
+    """The language-model folder the MLX worker loads at ``bits`` when ``--target`` names none.
+
+    The folder quantized ahead of time for that width when it is installed: it holds the same
+    parameters MLX would make from ``lm``, without reading the BF16 weights first. Otherwise
+    ``lm``, which MLX quantizes as it loads. With ``required``, neither being installed is
+    refused with the download that provides one.
+    """
+    models, bits = Path(models), int(bits)
+    name = MLX_DIRECTORIES.get(bits)
+    if name is not None and (models / name / "config.json").is_file():
+        return models / name
+    if required and not (models / "lm" / "config.json").is_file():
+        wanted = f"{models / name} or {models / 'lm'}" if name else str(models / "lm")
+        precision = f"int{bits}" if name else "bf16"
+        raise FileNotFoundError(
+            f"The {bits}-bit language model needs {wanted}; download it with "
+            f"`acemusic download --precision {precision}`"
+        )
+    return models / "lm"
 
 
 def vllm_checkpoint(models, target, bits):
@@ -256,6 +307,11 @@ def worker_commands(args):
     if lm == "vllm" and args.bits is not None:
         # vLLM reads the width a checkpoint was written with, so --bits picks the directory.
         args.target = vllm_checkpoint(args.models, args.target, args.bits)
+    # MLX without --target loads the folder for its width; the worker chooses again when the
+    # page restarts it at another width (mlx_language_model).
+    mlx_by_width = lm == "mlx" and args.target is None
+    if mlx_by_width:
+        args.target = mlx_language_model(args.models, args.bits or 4)
     # Converted models: src/cpp/convert writes them into MODELS/gguf.
     gguf = args.models / "gguf"
     for name, directory in MODEL_DIRECTORIES.items():
@@ -270,6 +326,9 @@ def worker_commands(args):
     missing = [
         str(getattr(args, name)) for name in folders if not (Path(getattr(args, name)) / "config.json").is_file()
     ]
+    width = MLX_DIRECTORIES.get(args.bits or 4)
+    if mlx_by_width and width and str(args.target) in missing:
+        missing[missing.index(str(args.target))] = f"{args.models / width} or {args.target}"
     if missing:
         raise FileNotFoundError(
             "No model found in "
@@ -307,6 +366,8 @@ def worker_commands(args):
         # The service also uses this setting when replacing just the resident LM.
         os.environ["ACEMUSIC_WEIGHT_BITS"] = str(args.bits or 4)
         lm_worker = [args.ar_python, "-m", "acemusic.backend.mlx.lm", "--checkpoint", str(args.target)]
+        if mlx_by_width:
+            lm_worker.extend(["--models", str(args.models)])
         if args.drafter and (Path(args.drafter) / "config.json").is_file():
             lm_worker.extend(["--drafter", str(args.drafter)])
         # The worker uses these caps to select target-only decoding per stage.

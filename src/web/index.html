@@ -41,6 +41,14 @@
       <button type="button" id="nudge-never" class="quiet" data-i18n="nudge.never">不再提示</button>
     </div>
   </aside>
+  <aside id="app-update" role="status" hidden>
+    <p id="app-update-text"></p>
+    <div class="nudge-actions">
+      <a id="app-update-go" class="primary" target="_blank" rel="noopener" data-i18n="update.view">查看新版本</a>
+      <button type="button" id="app-update-later" class="quiet" data-i18n="nudge.later">以后再说</button>
+      <button type="button" id="app-update-skip" class="quiet" data-i18n="update.skip">跳过这个版本</button>
+    </div>
+  </aside>
   <header class="top">
     <a class="brand" href="https://acemusic.ai/" target="_blank" rel="noopener"><img src="/logo.jpg" alt="" width="30" height="30"><strong>ACE Music</strong><span class="edition">v1 Flash</span></a>
     <a class="online" href="https://acemusic.ai/" target="_blank" rel="noopener"><span data-i18n="links.online">体验线上版</span><span aria-hidden="true">↗</span></a>
@@ -187,6 +195,7 @@
         <div class="song-place" id="song-place" hidden>
           <label><span data-i18n="library.workspace">工作区</span><select id="song-workspace"></select></label>
           <details class="menu" id="song-playlists"><summary data-i18n="song.playlists">歌单</summary><div class="menu-items" id="song-playlist-items"></div></details>
+          <button type="button" id="delete-song" class="quiet glyph" data-i18n-attr="title:song.delete;aria-label:song.delete" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg></button>
         </div>
         <dl id="metadata" class="facts"></dl>
         <div class="song-text">
@@ -266,6 +275,8 @@
               <select id="launch-staged"><option value="false" data-i18n="settings.streamed">流式：边生成边听</option><option value="true" data-i18n="settings.staged">分阶段：先写完整首，再渲染</option></select></label>
           </div>
           <label class="choice"><input type="checkbox" id="launch-low_vram"><span data-i18n="settings.low_vram">低显存模式：显卡上一次只放一个音频模型</span></label>
+          <label class="launch-number"><span data-i18n="settings.audio_vram_gib">低显存模式下音频模型的显存上限（GiB）</span>
+            <input id="launch-audio_vram_gib" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="4"></label>
           <label class="choice"><input type="checkbox" id="launch-split_vocab"><span data-i18n="settings.split_vocab">词表拆分：写音乐时少占约 1 GiB</span></label>
           <label class="choice"><input type="checkbox" id="launch-decoder_half"><span data-i18n="settings.decoder_half">半精度解码器：更快，显存减半</span></label>
         </fieldset>
@@ -273,6 +284,11 @@
       <section id="desktop-settings" hidden>
         <h3 data-i18n="settings.desktop">桌面端</h3>
         <label class="choice"><input type="checkbox" id="close-to-tray"><span><span data-i18n="settings.close_to_tray">关闭时最小化到托盘</span><small data-i18n="settings.close_to_tray.hint">关闭窗口后程序和服务继续在后台运行，点托盘图标重新打开。</small></span></label>
+      </section>
+      <section id="update-settings" hidden>
+        <h3 data-i18n="settings.updates">更新</h3>
+        <label class="choice"><input type="checkbox" id="update-auto"><span><span data-i18n="settings.updates.auto">启动时检查新版本</span><small data-i18n="settings.updates.auto.hint">只向 GitHub 询问最新的版本号，不发送这台电脑的任何信息。</small></span></label>
+        <p class="update-check"><button type="button" id="update-check" data-i18n="settings.updates.check">立即检查</button> <span id="update-status" class="hint" role="status"></span></p>
       </section>
       <section id="directories" hidden>
         <h3 data-i18n="settings.directories">文件夹</h3>
@@ -283,11 +299,20 @@
         <h3 data-i18n="settings.service">服务</h3>
         <p class="hint" data-i18n="settings.stop.hint">停止后，模型占用的内存和显存会释放，这个页面不能再生成。要再用时重新打开 ACE Music，或在终端运行 acemusic service start。</p>
         <button type="button" id="stop-service" class="danger" data-i18n="settings.stop">停止服务</button>
+        <p id="service-log" class="hint" dir="ltr" hidden></p>
       </section>
     </div>
     <div class="settings-foot">
       <p id="directories-note" class="hint" role="status" data-i18n="settings.hint">模型目录下应有 lm、drafter、dit、decoder 四个文件夹</p>
       <button type="button" id="save-directories" class="primary" data-i18n="settings.save">保存并重启服务</button>
+    </div>
+  </dialog>
+  <dialog id="delete-song-dialog" aria-labelledby="delete-song-title" aria-describedby="delete-song-message">
+    <h2 id="delete-song-title" data-i18n="song.delete">删除歌曲</h2>
+    <p id="delete-song-message"></p>
+    <div>
+      <button type="button" id="delete-song-cancel" autofocus data-i18n="song.cancel">取消</button>
+      <button type="button" id="delete-song-confirm" data-i18n="song.delete">删除歌曲</button>
     </div>
   </dialog>
   <dialog id="stopped-dialog" aria-labelledby="stopped-title">

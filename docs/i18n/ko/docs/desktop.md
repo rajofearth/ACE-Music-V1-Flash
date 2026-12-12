@@ -82,6 +82,37 @@ GUI와 CLI는 하나의 서비스를 공유하며, 기본 포트는 23765입니�
 
 <a id="environment-locations-and-upgrades"></a>
 
+## 업데이트
+
+클라이언트는 시작하고 몇 초 뒤에 새 버전을 확인합니다. 애플리케이션 메뉴와 트레이 메뉴의 **업데이트 확인…**, 또는 음악 페이지의 "설정 → 업데이트"에 있는 **지금 확인**으로도 확인할 수 있습니다. 최신 GitHub Release의 `latest.json`을 읽습니다. 새 버전이 있으면 **설치 후 다시 시작**, **이 버전 건너뛰기**, **나중에**를 고르는 대화 상자가 열립니다. 설치하면 이 플랫폼용 설치 프로그램을 내려받아 `tauri.conf.json`의 공개 키로 서명을 확인하고, 이 클라이언트가 시작한 서비스를 멈춘 뒤(다른 곳에서 시작한 서비스는 계속 실행됩니다) 새 버전을 설치하고 엽니다. 새 버전은 다른 업그레이드와 마찬가지로 자신의 Python 환경을 준비합니다.
+
+- **시작할 때 새 버전 확인**(설정 → 업데이트, `settings.json`의 `check_updates`)을 끄면 시작할 때의 확인이 멈춥니다. 메뉴 항목은 계속 동작합니다.
+- 건너뛴 버전(`skipped_update`)은 시작할 때 다시 알리지 않습니다. 메뉴에서 확인하면 알립니다.
+- 요청은 매니페스트에 대한 익명 GET뿐이며, 이 컴퓨터에 관한 정보는 보내지 않습니다.
+- 브라우저에서는 음악 페이지가 서비스가 시작될 때마다 한 번 묻고(`/api/update`) Release 페이지로 연결합니다. 터미널에서는 `acemusic update`가 같은 확인을 하고 설치 명령을 출력합니다. 명령줄 프로그램은 스스로를 바꾸지 않습니다.
+- Linux에서는 AppImage가 스스로 업데이트됩니다. `.deb`와 `.rpm`은 시스템 패키지 도구로 업데이트되며 관리자 암호를 묻습니다.
+
+### 로컬에서 업데이트 시험하기
+
+먼저 이전 클라이언트(디버그 .app)를 빌드한 다음, 버전(`tauri.conf.json`, 데스크톱 `Cargo.toml`, `src/crates/acemusic/Cargo.toml`)을 올리고 서명 키로 새 버전을 빌드합니다. 설치 프로그램과 매니페스트를 로컬에서 제공하고 이전 클라이언트가 그것을 읽게 합니다.
+
+```sh
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/acemusic-updater.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+python src/tools/build_desktop.py --bundles app,dmg           # the newer version
+mkdir -p /tmp/update && cp src/desktop/src-tauri/target/release/bundle/*/*.sig /tmp/update/
+cp src/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz /tmp/update/
+python src/tools/write_update_manifest.py --packages /tmp/update --tag v0.2.0 --repository local/test
+# write_update_manifest.py points at GitHub; point the URLs at the local server instead:
+sed -i '' 's#https://github.com/local/test/releases/download/v0.2.0/#http://127.0.0.1:8765/#' /tmp/update/latest.json
+(cd /tmp/update && for f in *.app.tar.gz; do mv "$f" "${f// /.}"; done; python3 -m http.server 8765) &
+# The older client, as a debug .app bundle (built before raising the version):
+#   python src/tools/build_desktop.py --debug --bundles app
+ACEMUSIC_UPDATE_URL=http://127.0.0.1:8765/latest.json \
+  "src/desktop/src-tauri/target/debug/bundle/macos/ACE Music.app/Contents/MacOS/acemusic-desktop"
+```
+
+디버그 빌드는 `http://` 매니페스트를 받아들입니다. 릴리스 빌드는 HTTPS가 필요합니다.
+
 ## 환경 위치와 업그레이드
 
 | 플랫폼 | 런타임 루트 |

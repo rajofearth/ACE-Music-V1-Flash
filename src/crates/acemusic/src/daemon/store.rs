@@ -208,9 +208,50 @@ impl Store {
                 fs::remove_file(path)?;
             }
         }
+        self.forget(id);
+        Ok(())
+    }
+
+    fn forget(&mut self, id: &str) {
         self.jobs.remove(id);
         self.sequences.remove(id);
         self.order.retain(|key| key != id);
+    }
+
+    pub(super) fn delete_song(&mut self, id: &str, library: &Value) -> Result<()> {
+        // Move the whole song out of the startup scan before unlinking any files.
+        // A failed library write must leave the session playable.
+        let output = self.root.parent().context("Missing output directory")?;
+        let song = self.root.join(id);
+        let source = output.join("cover-sources").join(id);
+        let staging = output.join(format!(".deleting-{}", super::new_id()));
+        let staged_song = staging.join("song");
+        let staged_source = staging.join("source");
+        let has_source = source.try_exists()?;
+        fs::create_dir(&staging)?;
+        let result = (|| {
+            fs::rename(&song, &staged_song)?;
+            if has_source {
+                fs::rename(&source, &staged_source)?;
+            }
+            self.put_document("library", library)
+        })();
+        if let Err(error) = result {
+            if staged_source.try_exists()? {
+                fs::rename(staged_source, source)?;
+            }
+            if staged_song.try_exists()? {
+                fs::rename(staged_song, song)?;
+            }
+            fs::remove_dir(staging)?;
+            return Err(error);
+        }
+        self.forget(id);
+        // The library change is committed. A cleanup error cannot restore a partially
+        // unlinked song, so report the remaining directory to the service log.
+        if let Err(error) = fs::remove_dir_all(&staging) {
+            eprintln!("Cleaning up deleted song in {}: {error}", staging.display());
+        }
         Ok(())
     }
 
@@ -516,6 +557,26 @@ mod tests {
             reserved: false,
         }
     }
+
+    #[test]
+    fn failed_library_write_restores_song_and_transcription_source() -> Result<()> {
+        let directory = TestDirectory::new();
+        let root = directory.0.join("versions");
+        let mut store = Store::open(&root)?;
+        let job = job();
+        store.save(&job, vec![])?;
+        let source = directory.0.join("cover-sources").join(&job.id);
+        fs::create_dir_all(&source)?;
+        fs::write(source.join("song.flac"), b"audio")?;
+        // A directory in place of the document makes the final rename fail.
+        fs::create_dir(root.join("library.json"))?;
+        assert!(store.delete_song(&job.id, &json!({})).is_err());
+        assert_eq!(fs::read(source.join("song.flac"))?, b"audio");
+        assert!(store.get(&job.id).is_ok());
+        assert!(Store::open(&root)?.get(&job.id).is_ok());
+        Ok(())
+    }
+
     #[test]
     fn pause_requires_durable_checkpoint_and_fences_old_attempts() -> Result<()> {
         let directory = TestDirectory::new();

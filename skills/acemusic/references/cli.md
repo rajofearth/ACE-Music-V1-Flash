@@ -20,6 +20,7 @@ Usage: acemusic [COMMAND]
 Commands:
   setup       Prepare the shared Python environment with uv; does not start models
   hardware    Show this computer's GPU and the launch configuration chosen for it
+  update      Check whether a newer release of ACE Music is published
   download    Download the model files this computer's configuration loads
   serve       Run the resident service in the foreground
   service     Start or stop the resident model service
@@ -70,6 +71,19 @@ Options:
 Show this computer's GPU and the launch configuration chosen for it
 
 Usage: acemusic hardware [OPTIONS]
+
+Options:
+      --json   Print one JSON result
+  -q, --quiet  Suppress progress on stderr
+  -h, --help   Print help
+```
+
+## update
+
+```text
+Check whether a newer release of ACE Music is published
+
+Usage: acemusic update [OPTIONS]
 
 Options:
       --json   Print one JSON result

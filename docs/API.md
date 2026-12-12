@@ -396,6 +396,7 @@ Workspaces separate projects; playlists collect songs.
 | `rename_workspace`, `rename_playlist` | `id`, `name` |
 | `delete_workspace`, `delete_playlist` | `id` |
 | `add_song`, `remove_song` | `id` (the playlist), `song` |
+| `delete_song` | `id` — Permanently deletes the song, its library files and all playlist entries. Wait until generation has finished or paused. |
 
 ## Prompts
 
@@ -433,6 +434,18 @@ Set `launch.loop_depth` to 1, 2 or 3 in either mode to choose the number of pass
 ### `GET /api/desktop` and `POST /api/desktop`
 
 `{"close_to_tray": true}`: whether closing the desktop window hides it in the tray. Saving it does not restart the service.
+
+### `GET /api/update` and `POST /api/update`
+
+Whether a newer release of ACE Music is published. `GET` reports what is known without reaching the network:
+
+```json
+{"current": "0.1.0", "auto": true, "skipped": null, "checked": true,
+ "latest": "0.2.0", "available": true, "notes": null,
+ "url": "https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/tag/v0.2.0", "error": null}
+```
+
+`checked` is false until this service has asked; `latest`, `available`, `notes`, `url` and `error` come with the answer. `POST` saves `auto` (check at start; `check_updates` in `settings.json`) and `skip` (a version not to offer again, or `null`; `skipped_update`), and with `"check": true` asks now: the release's `latest.json`, or GitHub's latest-release API for a release without one. The request carries no information about the computer. `ACEMUSIC_UPDATE_URL` names another manifest, for tests or a mirror.
 
 ## Performance profile
 

@@ -490,6 +490,8 @@ impl Service {
         if profile {
             command.env("ACEMUSIC_DEFER_MODELS", "1");
         }
+        // The page names this file when warmup fails; a foreground `serve` has no such file.
+        command.env("ACEMUSIC_SERVICE_LOG", &log);
         command.arg("serve");
         for (name, value) in options.as_object().context("Invalid launch options")? {
             if matches!(name.as_str(), "staged" | "fixed-window") {

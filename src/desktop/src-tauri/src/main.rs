@@ -4,6 +4,7 @@ mod download;
 mod launch;
 mod menu_text;
 mod models;
+mod update;
 
 use launch::{Launcher, Progress};
 use menu_text::Current;
@@ -85,11 +86,18 @@ fn build_menus(app: &AppHandle, labels: &HashMap<String, String>) -> tauri::Resu
     let reconnect = MenuItem::with_id(app, "reconnect", &labels["reconnect"], true, None::<&str>)?;
     let reveal = MenuItem::with_id(app, "reveal", &labels["reveal"], true, None::<&str>)?;
     let setup = MenuItem::with_id(app, "setup", &labels["setup"], true, None::<&str>)?;
+    let updates = MenuItem::with_id(
+        app,
+        "check-updates",
+        &labels["check_updates"],
+        true,
+        None::<&str>,
+    )?;
     let application = Submenu::with_items(
         app,
         "ACE Music",
         true,
-        &[&setup, &reconnect, &reveal, &stop, &quit],
+        &[&updates, &setup, &reconnect, &reveal, &stop, &quit],
     )?;
     // Native Edit items supply the standard macOS copy/paste shortcuts.
     let edit = Submenu::with_items(
@@ -112,6 +120,13 @@ fn build_menus(app: &AppHandle, labels: &HashMap<String, String>) -> tauri::Resu
         app,
         &[
             &MenuItem::with_id(app, "show", &labels["show"], true, None::<&str>)?,
+            &MenuItem::with_id(
+                app,
+                "tray-check-updates",
+                &labels["check_updates"],
+                true,
+                None::<&str>,
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "leave", &labels["quit"], true, None::<&str>)?,
             &MenuItem::with_id(app, "tray-quit", &labels["keep"], true, None::<&str>)?,
@@ -286,6 +301,7 @@ fn main() {
             show_window(app)
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // The plugin's own link script would hand a target="_blank" click to IPC, which the
         // served music page may not use (it has no IPC permissions), so the click was dropped.
         // Without it the click reaches on_navigation below, which opens the system browser.
@@ -358,11 +374,22 @@ fn main() {
             let downloads = app.handle().clone();
             let download_origin = origin.clone();
             let links = app.handle().clone();
+            let updates = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("ACE Music")
                 .inner_size(1280.0, 850.0)
                 .min_inner_size(800.0, 600.0)
+                // Tauri's native drop handler claims every drag over the window, so the
+                // page never sees dragover/drop (a library song into the reference slot).
+                // The shell does not use native file drops.
+                .disable_drag_drop_handler()
                 .on_navigation(move |url| {
+                    // "Check now" in the music page's settings: the client checks, the page
+                    // stays where it is.
+                    if url.origin() == origin && url.path() == update::PAGE_REQUEST {
+                        update::check(&updates, update::Trigger::Asked);
+                        return false;
+                    }
                     // Local launcher origins differ between Tauri platforms. Only
                     // the configured music service may replace the launcher page.
                     if url.origin() == origin
@@ -400,6 +427,7 @@ fn main() {
                     _ => true,
                 })
                 .build()?;
+            update::check(app.handle(), update::Trigger::Start);
             Ok(())
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -430,6 +458,10 @@ fn main() {
                 }
             }
             "show" => show_window(app),
+            "check-updates" | "tray-check-updates" => {
+                show_window(app);
+                update::check(app, update::Trigger::Asked);
+            }
             "leave" => leave(app),
             "quit" | "tray-quit" => app.exit(0),
             "stop" | "tray-stop" => {

@@ -299,6 +299,28 @@ impl App {
                     }
                     _ => bail!("Unknown collection action"),
                 }
+            } else if action == "delete_song" {
+                let id = string(&data["id"]);
+                let job = store.get(id)?;
+                // A finished member can still belong to a group that is draining.
+                if !matches!(
+                    job.status.as_str(),
+                    "complete" | "stopped" | "failed" | "paused"
+                ) || self.assigned_jobs.lock().unwrap().contains(&job.id)
+                {
+                    bail!("Wait until the song has finished");
+                }
+                for playlist in value["playlists"]
+                    .as_array_mut()
+                    .context("Invalid playlists")?
+                {
+                    playlist["songs"]
+                        .as_array_mut()
+                        .context("Invalid playlist")?
+                        .retain(|song| song != id);
+                }
+                store.delete_song(&job.id, &value)?;
+                return Ok(value);
             } else if matches!(action, "add_song" | "remove_song") {
                 let playlist = value["playlists"]
                     .as_array_mut()

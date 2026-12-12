@@ -117,6 +117,7 @@
 | `POST /api/library/upload`(본문: 오디오 파일, 헤더: `X-Filename`, `X-Workspace`, URL 인코딩) | 오디오만 있는 새 곡입니다. 제목, 설명, 가사는 파일 태그에서 가져옵니다. |
 | `GET /api/library` | 워크스페이스와 플레이리스트 |
 | `POST /api/library` `{"action": …}` | `create_workspace` / `create_playlist` `{name}`, `rename_…` `{id, name}`, `delete_…` `{id}`, `add_song` / `remove_song` `{id, song}` |
+| `POST /api/library` `{"action":"delete_song","id":…}` | 곡과 라이브러리 내의 관련 파일을 영구 삭제하고 모든 플레이리스트에서 제거합니다. 생성이 끝나거나 일시 중지된 후에 실행하세요. |
 | `GET /examples.json` | 예시 프롬프트 200개: `id`, `language`, `family`, `style`, `caption`, `lyrics` |
 | `GET /api/prompts` | `{"prompts": [...]}`: 저장된 프롬프트를 최신순으로 반환합니다. 각 항목에는 `id` (`m…`), `name`, `caption`, `lyrics`, `language`, `style`, `created`가 있습니다. |
 | `POST /api/prompts` `{"action": …}` | `save` `{caption, lyrics, name, language, style}`(설명과 가사가 같으면 이미 저장된 프롬프트를 반환합니다), `update` `{id, …fields}`, `delete` `{id}` |

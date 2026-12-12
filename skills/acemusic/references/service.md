@@ -55,7 +55,7 @@ These paths must contain weights compatible with this project's looped language 
 | `--lm-backend nanovllm` | PyTorch audio and the hand-written Qwen3.5 backbone with a captured decode graph | AMD GPUs under ROCm, where it is the fastest option: 1.2x llama.cpp at the same weight width and 2x the portable baseline; one sequence, no draft model; `--bits` chooses the packed width, `--lm-device` and the `ACEMUSIC_NANOVLLM_*` switches apply |
 | `--backend cpp` | C++ LM, DiT and decoder | Install the matching [C++ package](../../../acemusic/backend/README.md#run-the-c-backend) and prepare GGUF weights first |
 | `--backend pytorch --lm-backend cpp` | PyTorch DiT and decoder, `acemusic-lm` for the music tokens | Install `acemusic-lm` and convert the GGUF files (4-bit `lm-Q4_K_M.gguf` by default, plus `drafter.gguf` for speculation); the audio side keeps the released PyTorch weights, so both sets are needed |
-| `--bits 4`, `8`, `16` | MLX language-model and drafter precision | Default 4; does not quantize the DiT or decoder |
+| `--bits 4`, `8`, `16` | MLX language-model and drafter precision | Default 4; does not quantize the DiT or decoder. A language model already quantized by MLX (`src/tools/quantize_lm_mlx.py`) loads at the width it was written with, and another `--bits` is refused |
 | `--bits 4`, `8`, `16` with C++ | `lm-Q4_K_M.gguf`, `lm-Q8_0.gguf`, `lm.gguf` | Default 4; falls back to the smallest converted file installed, since the language model shares the card with the audio models |
 | `--bits` with vLLM | Unset or 16 accepted | Quantized vLLM checkpoints are selected with `--target`; `--bits 4` is rejected |
 | `--bits` with the Transformers baseline | Unset or 16 accepted | The baseline runs the BF16 checkpoint; quantization is an MLX option |
@@ -79,7 +79,7 @@ acemusic download --models /path/to/models --source modelscope --precision int4
 
 | What is chosen | How |
 | --- | --- |
-| Folders | With an NVIDIA GPU: the language model at the precision of the launch configuration (`lm`, `lm-int8` or `lm-int4`; a precision the repository does not hold is replaced as the service replaces it), `dit` and `decoder`. On Apple silicon: `lm`, `drafter`, `dit` and `decoder`. On an AMD GPU: `lm`, `dit` and `decoder` — the ROCm vLLM build reads `lm` on Linux, and the captured-graph runtime packs it to 4 bits itself on Windows. `--precision` asks for another language model. |
+| Folders | With an NVIDIA GPU: the language model at the precision of the launch configuration (`lm`, `lm-int8` or `lm-int4`; a precision the repository does not hold is replaced as the service replaces it), `dit` and `decoder`. On Apple silicon: the language model MLX quantized ahead of time, `lm-mlx-4bit` (`lm-mlx-8bit` with `--precision int8`; `lm` with `--precision bf16`, or when the repository holds no such folder), then `drafter`, `dit` and `decoder`. On an AMD GPU: `lm`, `dit` and `decoder` — the ROCm vLLM build reads `lm` on Linux, and the captured-graph runtime packs it to 4 bits itself on Windows. `--precision` asks for another language model. |
 | Hub | `--source huggingface`, `modelscope`, or `auto` (the default): Hugging Face when it answers within five seconds, else ModelScope. `HF_ENDPOINT` and `MODELSCOPE_DOMAIN` name mirrors. |
 | Repository | `ACE-Music/ACE-Music-V1-Flash` on Hugging Face and `ACEMusic/ACE-Music-V1-Flash` on ModelScope; `ACEMUSIC_MODEL_REPOSITORY` names another. |
 | Token | `HF_TOKEN`, or the token a Hugging Face login saved; `MODELSCOPE_API_TOKEN`. A private repository refuses a request without one. |
@@ -103,7 +103,7 @@ On a computer with an NVIDIA GPU the service chooses its language-model precisio
 
 The precision is looked up in the models directory: `lm` (BF16), `lm-int8`, `lm-int4`, `lm-fp8`, `lm-mxfp8`. When the chosen one is not installed the nearest one that needs no more memory is loaded, then `lm`, and the log says so. FP8 and MXFP8 are chosen from the GPU's name; nothing yet checks that the installed vLLM runs them. Run `acemusic setup --with-drafter` to prepare the optional vLLM drafter. Use `--models DIR` to select an existing installation. If either the LM or drafter is missing, setup fetches the needed checkpoints through the model downloader. Use `acemusic download` for the audio models on a fresh machine. Once the Python environment and both source checkpoints are present, setup can prepare the cache offline. The next automatic service start uses it with the matching LM. An explicit `--drafter PATH` overrides the cache.
 
-On Apple silicon only streamed or staged is chosen, from the chip's name. MLX quantizes the language model when it loads it (`--bits`, or the precision switch on the page), and the memory switches belong to the NVIDIA runtime.
+On Apple silicon only streamed or staged is chosen, from the chip's name. The width comes from `--bits` or the precision switch on the page. MLX loads `lm-mlx-4bit` or `lm-mlx-8bit` for that width when it is installed (written by `src/tools/quantize_lm_mlx.py`), and otherwise quantizes `lm` as it loads it; a `--target` is loaded as it is. The memory switches belong to the NVIDIA runtime.
 | Chip | Generation | Known from |
 | --- | --- | --- |
 | M-series Max and Ultra | streamed | M5 Max (the bundled reference measurements); the others are estimates |

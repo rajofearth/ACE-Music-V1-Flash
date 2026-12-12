@@ -1,6 +1,6 @@
 [package]
 name = "acemusic-desktop"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.90"
@@ -25,3 +25,4 @@ ureq = { version = "3.5", features = ["json"] }
 url = "2"
 tempfile = "3"
 sys-locale = "0.3"
+tauri-plugin-updater = "2"

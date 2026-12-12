@@ -6,6 +6,7 @@ Developer prerequisites: Rust, the platform's Tauri build dependencies, and
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,8 +48,21 @@ def main():
         command.append("--debug")
     if args.no_bundle:
         command.append("--no-bundle")
-    if args.bundles:
-        command.extend(["--bundles", args.bundles])
+    config = {}
+    bundles = args.bundles
+    if os.environ.get("TAURI_SIGNING_PRIVATE_KEY"):
+        # With the updater's signing key, each installer gets a .sig file and macOS an
+        # .app.tar.gz, which write_update_manifest.py lists in the release's latest.json.
+        # Without it (forks, pull requests) the installers are built as before.
+        config["bundle"] = {"createUpdaterArtifacts": True}
+        if "apple-darwin" in target and bundles and "app" not in bundles.split(","):
+            # macOS updates replace the .app, so it is archived beside the .dmg.
+            bundles = "app," + bundles
+    if args.debug:
+        # A debug client may read a test manifest from http://localhost (ACEMUSIC_UPDATE_URL).
+        config["plugins"] = {"updater": {"dangerousInsecureTransportProtocol": True}}
+    if bundles:
+        command.extend(["--bundles", bundles])
     windows = {}
     if args.online_webview:
         # Only the CI trial installer overrides the offline distribution default.
@@ -57,7 +71,9 @@ def main():
         # Tauri runs this for the application, the sidecar and each installer.
         windows["signCommand"] = args.windows_sign_command
     if windows:
-        command.extend(["--config", json.dumps({"bundle": {"windows": windows}})])
+        config.setdefault("bundle", {})["windows"] = windows
+    if config:
+        command.extend(["--config", json.dumps(config)])
     # Pass Cargo's lock requirement through the Tauri CLI to its build invocation.
     command.extend(["--", "--locked"])
     subprocess.run(command, cwd=ROOT / "src/desktop", check=True)

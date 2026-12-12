@@ -40,7 +40,7 @@
 
 ## 설치
 
-**앱을 다운로드합니다.** [최신 릴리스](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest)에서 macOS용 `.dmg`, Windows용 설치 `.exe` 또는 `.msi`, Linux용 `.deb`, `.rpm` 또는 `.AppImage`를 받을 수 있습니다. 처음 실행하면 GPU에 맞는 구성을 선택하고 모델을 다운로드합니다.
+**앱을 다운로드합니다.** [최신 릴리스](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest)에서 macOS용 `.dmg`, Windows용 설치 `.exe` 또는 `.msi`, Linux용 `.deb`, `.rpm` 또는 `.AppImage`를 받을 수 있습니다. 처음 실행하면 GPU에 맞는 구성을 선택하고 모델을 다운로드합니다. 최신 버전 바로 다운로드: [macOS(Apple 실리콘)](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-macOS-arm64.dmg) · [Windows](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Windows-x64-setup.exe) · [Linux AppImage](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Linux-x86_64.AppImage). 이후에는 앱이 스스로 업데이트합니다.
 
 **macOS에서 “ACE Music”이(가) 손상되었기 때문에 열 수 없다고 나오나요?** 앱이 아직 Apple 서명을 받지 않았습니다. 응용 프로그램 폴더로 옮긴 뒤 터미널에서 아래 명령을 실행하고 다시 여세요.
 
