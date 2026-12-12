@@ -30,12 +30,17 @@ Run from a demo root (a scratch folder works) containing:
 
 ## Reproduce the measured demo
 
+0. Environment: run `setup-env.ps1` (venv + pins + native CMake zip), install
+   llvm-mingw (`winget install MartinStorsjo.LLVM-MinGW.UCRT`) and VS 2022
+   BuildTools ARM64.
 1. Build the clang C++ backend (`build-clang.bat`, see docs/WINDOWS-ARM64.md).
 2. Download models and convert GGUF (`convert-gguf.bat`).
 3. LM tokens + condition + token ids: `gen_lm_tokens.py`
    (`ACEMUSIC_LOOP_DEPTH=1`).
-4. Encoder dump: `build-dit-clang.bat`, then `acemusic-dit --dump` with
-   `--prompt-ids/--lyric-ids` from step 3 (command in NOTES.md).
+4. Encode the condition to embeddings: `encode_text.py` with
+   `ENCODE_FP32=1` (17 s, matches the ggml dump to ~1e-4). The ggml
+   `acemusic-dit --dump` path also works and encodes faster (~2 s),
+   see NOTES.md.
 5. Export the DiT graph at session shapes (`export_dit_v2.py`; fixed
    L=876, LP=167, LL=25 — re-export for other shapes) and the decoder graph
    (torch SpecDecoder export, then `convert_decoder_fp16.py`).

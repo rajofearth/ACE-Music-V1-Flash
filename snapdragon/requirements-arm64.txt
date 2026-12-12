@@ -1,0 +1,17 @@
+# Demo venv pins (Windows ARM64, Python 3.13). torch comes from the PyTorch
+# CPU index (see setup-env.ps1); everything else from PyPI.
+# NOTE: repo pyproject.toml requires torch>=2.14 and its uv lock excludes
+# win-arm64; the demo intentionally runs on torch 2.9.1+cpu win_arm64 wheels.
+numpy==2.5.5
+scipy>=1.18
+pyyaml>=6.0
+soundfile>=0.13
+loguru>=0.7
+transformers==5.27.1
+safetensors>=0.8
+onnx==1.23.2
+onnxruntime==1.30.0
+onnxruntime-qnn==2.9.0
+onnxscript
+py3langid>=0.3,<0.4
+tinytag>=2.3

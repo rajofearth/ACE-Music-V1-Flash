@@ -7,10 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "repo"))
 os.environ["ACEMUSIC_CPP_DIR"] = str(ROOT / "repo" / "src" / "cpp" / "build-arm64-clang")
-os.environ["PATH"] = (
-    r"C:\Users\Yashraj\AppData\Local\Microsoft\WinGet\Packages\MartinStorsjo.LLVM-MinGW.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\llvm-mingw-20260602-ucrt-aarch64\bin;"
-    + os.environ.get("PATH", "")
-)
+import glob as _glob
+
+_llvm_bins = _glob.glob(str(Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages" / "MartinStorsjo.LLVM-MinGW.UCRT*" / "llvm-mingw-*-aarch64" / "bin"))
+if _llvm_bins:
+    os.environ["PATH"] = _llvm_bins[0] + os.pathsep + os.environ.get("PATH", "")
 os.environ.setdefault("ACEMUSIC_CPU_THREADS", "8")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
